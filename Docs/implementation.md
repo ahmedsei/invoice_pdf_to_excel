@@ -63,7 +63,6 @@ Improve
 The project will be developed as:
 
 * One developer
-* AI-assisted coding
 * Continuous learning
 * Incremental improvement
 
@@ -112,37 +111,29 @@ After validation:
 The system will be built in this order:
 
 ```
-1. Development Environment
-
-          ↓
+1. Development Environment     
+     ↓
 
 2. Backend Foundation
-
-          ↓
+     ↓
 
 3. Database
-
-          ↓
+     ↓
 
 4. Invoice Processing Engine
-
-          ↓
+     ↓
 
 5. API Layer
-
-          ↓
+     ↓
 
 6. Frontend Application
-
-          ↓
+     ↓
 
 7. Payment System
-
-          ↓
+     ↓
 
 8. Deployment
-
-          ↓
+     ↓
 
 9. Monitoring
 ```
