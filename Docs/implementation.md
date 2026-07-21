@@ -70,8 +70,6 @@ The project will be developed as:
 
 ## Development Priorities
 
-Features are ranked:
-
 ### Priority 1 — Core Value
 
 Must exist before launch:
@@ -106,36 +104,26 @@ After validation:
 
 ---
 
-# 4. Technology Implementation Order
+# 4. Implementation Order
 
 The system will be built in this order:
 
 ```
-1. Development Environment     
+1. Backend Foundation (FastAPI)
      ↓
-
-2. Backend Foundation
+2. Database (PostgreSQL + SQLAlchemy)
      ↓
-
-3. Database
+3. Invoice Processing Engine
      ↓
-
-4. Invoice Processing Engine
+4. API Layer (Extract, Export, Download)
      ↓
-
-5. API Layer
+5. Frontend Application (Next.js)
      ↓
-
-6. Frontend Application
+6. Payment System (Stripe)
      ↓
-
-7. Payment System
+7. Testing & Security
      ↓
-
 8. Deployment
-     ↓
-
-9. Monitoring
 ```
 
 ---
@@ -144,535 +132,407 @@ The system will be built in this order:
 
 ---
 
-# Phase 1: Project Foundation
-
-## Duration
-
-Week 1
-
----
+# Phase 1: Backend Foundation
 
 ## Objectives
 
-Create a professional development environment.
-
----
+Create the FastAPI backend with all core infrastructure.
 
 ## Tasks
 
-### Repository
-
-* Create GitHub repository
-* Setup branches
-* Create documentation folder
-
-Structure:
-
-```
-invoice-extractor/
-
-docs/
-
-frontend/
-
-backend/
-
-database/
-
-tests/
-
-README.md
-```
-
----
-
-### Backend Setup
-
-Install:
-
-* Python
-* FastAPI
-* Uvicorn
-* SQLAlchemy
-* Pydantic
-
-Create:
+### Project Structure
 
 ```
 backend/
-
-app/
-
-main.py
-
-requirements.txt
+├── app/
+│   ├── __init__.py
+│   ├── main.py              # FastAPI app, lifespan, middleware
+│   ├── config.py             # Pydantic settings
+│   ├── api/
+│   │   ├── __init__.py
+│   │   └── v1/
+│   │       ├── __init__.py
+│   │       ├── health.py     # GET /api/v1/health
+│   │       ├── extract.py    # POST /api/v1/extract
+│   │       ├── export.py     # POST /api/v1/export
+│   │       ├── download.py   # GET /api/v1/download/{job_id}
+│   │       ├── users.py      # POST /api/v1/users, GET /api/v1/users/{id}/usage
+│   │       └── payments.py   # POST /api/v1/payments/create-checkout, webhook
+│   ├── services/
+│   │   ├── __init__.py
+│   │   ├── pdf_service.py    # PDF validation, text extraction
+│   │   ├── ocr_service.py    # OCR processing with EasyOCR
+│   │   ├── extraction_service.py  # Invoice field parsing
+│   │   ├── excel_service.py  # Excel generation
+│   │   ├── user_service.py   # User CRUD, usage tracking
+│   │   └── payment_service.py # Stripe integration
+│   ├── models/
+│   │   ├── __init__.py
+│   │   ├── user.py           # SQLAlchemy User model
+│   │   ├── subscription.py   # SQLAlchemy Subscription model
+│   │   ├── payment.py        # SQLAlchemy Payment model
+│   │   ├── download.py       # SQLAlchemy Download model
+│   │   └── usage_record.py   # SQLAlchemy UsageRecord model
+│   ├── schemas/
+│   │   ├── __init__.py
+│   │   ├── extract.py        # Pydantic models for extract API
+│   │   ├── user.py           # Pydantic models for user API
+│   │   └── payment.py        # Pydantic models for payment API
+│   ├── database/
+│   │   ├── __init__.py
+│   │   ├── session.py        # Database session management
+│   │   └── base.py           # SQLAlchemy declarative base
+│   └── utils/
+│       ├── __init__.py
+│       ├── logging.py        # Logging configuration
+│       └── exceptions.py     # Custom exceptions & handlers
+├── requirements.txt
+└── .env.example
 ```
 
----
+### Core API Setup
 
-### Frontend Setup
+- [x] Health check endpoint `GET /api/v1/health`
+- [x] API versioning structure `/api/v1/`
+- [x] Error handling system with standardized JSON format
+- [x] Logging system with structured output
+- [x] CORS middleware configuration
+- [x] Config management with pydantic-settings
 
-Create:
+### Database Setup
 
-* Next.js application
-* TypeScript
-* Tailwind CSS
-
----
-
-## Deliverable
-
-Frontend and backend running locally.
-
----
-
-# Phase 2: Backend Core
-
-## Duration
-
-Weeks 2–3
+- [ ] SQLAlchemy engine and session factory
+- [ ] Alembic migration configuration
+- [ ] User model (id, email, created_at, updated_at, status)
+- [ ] Subscription model (id, user_id, plan_name, stripe_subscription_id, status, start_date, end_date)
+- [ ] Payment model (id, user_id, stripe_payment_id, amount, currency, payment_type, status, created_at)
+- [ ] Download model (id, user_id, filename, payment_type, processing_status, created_at)
+- [ ] UsageRecord model (id, user_id, invoice_count, period_start, period_end)
+- [ ] Initial migration
 
 ---
+
+# Phase 2: Invoice Processing Engine
 
 ## Objectives
 
-Create the main processing system.
-
----
+Build the complete PDF-to-Excel pipeline.
 
 ## Tasks
 
-### Database
+### PDF Processing Service
 
-Implement:
+- [ ] PDF validation (MIME type, extension, size limit 20MB)
+- [ ] Digital PDF text extraction (PyMuPDF)
+- [ ] Scanned PDF detection
+- [ ] Temporary file handling with secure cleanup
+- [ ] Memory-first processing approach
 
-* User table
-* Downloads table
-* Subscriptions table
-* Payments table
-* Usage Records table
+### OCR Service
+
+- [ ] EasyOCR integration
+- [ ] OpenCV image preprocessing
+- [ ] OCR fallback for scanned invoices
+- [ ] Temporary image cleanup after processing
+
+### Extraction Service
+
+- [ ] Invoice number detection
+- [ ] Invoice date extraction
+- [ ] Vendor name identification
+- [ ] Customer information extraction
+- [ ] Line items parsing
+- [ ] Tax and total amount extraction
+- [ ] Confidence scoring
+- [ ] Missing field detection
+
+### Excel Service
+
+- [ ] Convert extracted data to DataFrame (pandas)
+- [ ] Generate Excel file in memory (openpyxl)
+- [ ] Format Excel output (headers, columns, styling)
+- [ ] Return file for download
 
 ---
 
-### File Processing
-
-Build:
-
-* PDF upload handler
-* File validation
-* Temporary storage system
-
----
-
-## Deliverable
-
-Backend can accept invoice files.
-
----
-
-# Phase 3: Extraction Engine
-
-## Duration
-
-Weeks 4–6
-
----
+# Phase 3: API Layer
 
 ## Objectives
 
-Make invoice extraction work.
-
----
+Connect the processing engine to REST endpoints.
 
 ## Tasks
 
-### PDF Processing
+### Extract Endpoint
 
-Implement:
+- [ ] `POST /api/v1/extract` — Upload PDF, process, return extracted data
+- [ ] File validation (type, size, malicious content)
+- [ ] Email-based user identification
+- [ ] Usage tracking and quota checking
+- [ ] Job ID generation for tracking
+- [ ] Synchronous processing for MVP
 
-* PyMuPDF extraction
-* Text detection
+### Export Endpoint
 
----
+- [ ] `POST /api/v1/export` — Generate Excel from job data
+- [ ] Job ID validation
+- [ ] Excel generation trigger
+- [ ] Return download URL
 
-### OCR
+### Download Endpoint
 
-Implement:
+- [ ] `GET /api/v1/download/{job_id}` — Download Excel file
+- [ ] One-time download
+- [ ] Secure cleanup after download
+- [ ] Proper content-type headers
 
-* EasyOCR
-* OpenCV preprocessing
-* OCR fallback
+### User Endpoints
 
----
-
-### Data Parsing
-
-Extract:
-
-* Invoice number
-* Date
-* Vendor
-* Currency
-* Total
-* Line items
-
----
-
-### Excel Generation
-
-Implement:
-
-* Pandas processing
-* OpenPyXL export
+- [ ] `POST /api/v1/users` — Create/identify user by email
+- [ ] `GET /api/v1/users/{user_id}/usage` — Get usage stats
+- [ ] Free quota tracking (5 free conversions)
+- [ ] Abuse prevention
 
 ---
 
-## Deliverable
-
-Complete pipeline:
-
-```
-PDF
-
-↓
-
-Extract
-
-↓
-
-Structure Data
-
-↓
-
-Excel File
-```
-
----
-
-# Phase 4: API Development
-
-## Duration
-
-Week 7
-
----
+# Phase 4: Database Implementation
 
 ## Objectives
 
-Connect frontend and backend.
-
----
+Set up PostgreSQL database with all tables and migrations.
 
 ## Tasks
 
-Create:
+### Database Setup
 
-```
-POST /upload
+- [ ] PostgreSQL connection configuration
+- [ ] SQLAlchemy async engine setup
+- [ ] Session dependency injection
+- [ ] Alembic migration initialization
 
-GET /status
+### Migrations
 
-POST /export
+- [ ] Create users table
+- [ ] Create subscriptions table
+- [ ] Create payments table
+- [ ] Create downloads table
+- [ ] Create usage_records table
+- [ ] Add indexes (email, user_id, created_at, status)
 
-GET /download
+### Seed Data
 
-POST /payment
-
-```
-
----
-
-## Deliverable
-
-Working REST API.
-
----
-
-# Phase 5: Frontend Development
-
-## Duration
-
-Weeks 8–9
+- [ ] Default free plan configuration
+- [ ] Test user for development
 
 ---
+
+# Phase 5: Frontend Application
 
 ## Objectives
 
-Build user experience.
+Build the Next.js user interface.
+
+## Tasks
+
+### Project Setup
+
+- [ ] Initialize Next.js 15+ with TypeScript
+- [ ] Configure Tailwind CSS
+- [ ] Install shadcn/ui components
+- [ ] Set up project structure
+
+### Pages
+
+- [ ] Landing page (`/`) — Hero, features, pricing preview
+- [ ] Upload page (`/upload`) — File upload, processing status, preview
+- [ ] Dashboard (`/dashboard`) — Usage stats, download history
+- [ ] Pricing page (`/pricing`) — Plan comparison, checkout
+- [ ] Privacy page (`/privacy`) — Privacy policy
+- [ ] Terms page (`/terms`) — Terms of service
+- [ ] Success page (`/success`) — Stripe checkout callback
+
+### Components
+
+- [ ] FileUpload — Drag-and-drop PDF upload
+- [ ] ProcessingStatus — Progress indicator
+- [ ] ExtractionPreview — Invoice data table
+- [ ] DownloadButton — Excel download trigger
+- [ ] PricingCards — Plan comparison cards
+- [ ] UsageIndicator — Remaining conversions
+- [ ] Navbar — Navigation
+- [ ] Footer — Site footer with links
+
+### Services
+
+- [ ] API client (axios/fetch wrapper)
+- [ ] Extract service
+- [ ] Export service
+- [ ] User service
+- [ ] Payment service
 
 ---
 
-## Pages
-
-Create:
-
-* Landing page
-* Upload page
-* Preview page
-* Pricing page
-* Dashboard
-
----
-
-## Components
-
-Build:
-
-* Upload component
-* Invoice table
-* Pricing cards
-* Usage indicator
-* Download button
-
----
-
-## Deliverable
-
-Complete user workflow.
-
----
-
-# Phase 6: Monetisation
-
-## Duration
-
-Week 10
-
----
+# Phase 6: Payment System
 
 ## Objectives
 
-Enable revenue generation.
-
----
+Integrate Stripe for monetisation.
 
 ## Tasks
 
-Stripe:
+### Stripe Backend
 
-* Create products
-* Create checkout sessions
-* Implement webhook
-* Update subscription status
+- [ ] Stripe client initialization
+- [ ] Create checkout session endpoint
+- [ ] Stripe webhook handler
+- [ ] Subscription status management
+- [ ] Payment record creation
+
+### Plans
+
+- [ ] Free plan: 5 conversions/month
+- [ ] Starter plan: 50 conversions/month ($9)
+- [ ] Professional plan: 150 conversions/month ($19)
+- [ ] Enterprise plan: Unlimited ($49)
+
+### Webhook Events
+
+- [ ] checkout.session.completed
+- [ ] customer.subscription.created
+- [ ] customer.subscription.updated
+- [ ] customer.subscription.deleted
 
 ---
 
-## Deliverable
+# Phase 7: Testing & Security
 
-Users can pay and receive credits.
+## Objectives
 
----
-
-# Phase 7: Production Preparation
-
-## Duration
-
-Weeks 11–12
-
----
+Ensure reliability and security.
 
 ## Tasks
 
-Security:
+### Testing
 
-* Input validation
-* Rate limiting
-* Secure secrets
+- [ ] Unit tests for all services
+- [ ] API endpoint tests
+- [ ] PDF processing tests (digital + scanned)
+- [ ] OCR fallback tests
+- [ ] Excel generation tests
+- [ ] Error handling tests
+- [ ] Rate limiting tests
 
-Testing:
+### Security
 
-* Unit tests
-* API tests
-* User flow tests
-
-Deployment:
-
-* Deploy frontend
-* Deploy backend
-* Configure database
-
----
-
-## Deliverable
-
-Public MVP.
+- [ ] Input validation on all endpoints
+- [ ] File upload validation
+- [ ] Rate limiting middleware
+- [ ] CORS configuration
+- [ ] Secure headers
+- [ ] Environment variable validation
 
 ---
 
-# 6. AI-Assisted Development Workflow
+# Phase 8: Deployment
 
-## Before Using AI
+## Objectives
 
-Always understand:
+Deploy to production.
 
-* What problem is being solved?
-* Where does the code belong?
-* How does it connect to the system?
+## Tasks
 
----
+### Frontend (Vercel)
 
-## During Implementation
+- [ ] Connect GitHub repository
+- [ ] Configure environment variables
+- [ ] Deploy frontend
+- [ ] Custom domain setup
 
-Process:
+### Backend (Render/Fly.io)
 
-1. Ask AI for explanation
-2. Generate initial solution
-3. Review code
-4. Test locally
-5. Modify and improve
+- [ ] Docker configuration
+- [ ] Deploy API
+- [ ] Configure secrets
+- [ ] Connect database
 
----
+### Database (Supabase)
 
-## After Implementation
-
-Document:
-
-* What was built
-* Why it works
-* What was learned
+- [ ] Create Supabase project
+- [ ] Run migrations
+- [ ] Configure connection pooling
 
 ---
 
-# 7. Testing Strategy During Development
+# 6. Testing Strategy
 
 Testing is continuous.
 
 After every feature:
 
 Check:
-
 * Does it work?
 * Does it break existing features?
 * Does it handle errors?
 
 ---
 
-# 8. Version Control Strategy
+# 7. Version Control Strategy
 
 Branch structure:
 
 ```
 main
-
 development
-
-feature/upload
-
-feature/payment
-
-feature/ocr
+feature/*
 ```
-
----
 
 Commit style:
 
-Example:
-
 ```
 feat: add invoice upload endpoint
-
 fix: correct OCR parsing error
-
 docs: update API documentation
 ```
 
 ---
 
-# 9. Development Milestones
+# 8. Development Milestones
+
+## Milestone 1 — Backend Foundation
+
+Success: FastAPI running with database, health check, error handling
+
+## Milestone 2 — Processing Engine
+
+Success: PDF → Excel pipeline works end-to-end
+
+## Milestone 3 — Functional MVP
+
+Success: Frontend can upload, process, preview, and download
+
+## Milestone 4 — Monetised MVP
+
+Success: User can pay and receive credits
+
+## Milestone 5 — Public Launch
+
+Success: External users can use the product
 
 ---
 
-## Milestone 1
-
-### Basic Prototype
-
-Success:
-
-Upload PDF → Extract text
-
----
-
-## Milestone 2
-
-### Functional MVP
-
-Success:
-
-PDF → Excel works.
-
----
-
-## Milestone 3
-
-### Monetised MVP
-
-Success:
-
-User can pay.
-
----
-
-## Milestone 4
-
-### Public Launch
-
-Success:
-
-External users can use the product.
-
----
-
-## Milestone 5
-
-### First Revenue
-
-Success:
-
-First paying customer.
-
----
-
-# 10. Estimated Timeline
+# 9. Estimated Timeline
 
 ## Full-Time Development
 
-Approximately:
-
-8–12 weeks
-
----
+Approximately: 8–12 weeks
 
 ## Part-Time Development + Learning
 
-Approximately:
-
-3–6 months
+Approximately: 3–6 months
 
 ---
 
-# 11. Recommended Weekly Schedule
-
-For learning alongside development:
-
-## Monday–Friday
-
-2–3 hours/day
-
-* Learn concept
-* Implement feature
-
-## Weekend
-
-4–6 hours/day
-
-* Integration
-* Testing
-* Documentation
-
----
-
-# 12. Success Definition
+# 10. Success Definition
 
 The MVP is complete when:
 
