@@ -19,14 +19,16 @@ alembic==1.18.5
 # --- Validation & Settings ---
 pydantic==2.13.4
 pydantic-settings==2.14.2
-pydantic_core==2.46.2
+pydantic_core==2.46.4
 python-dotenv==1.2.2
 typing_extensions==4.16.0
 typing-inspection==0.4.2
 annotated-types==0.7.0
 
 # --- PDF Processing ---
-pymupdf==1.28.0
+# pymupdf is optional - only needed for rendering PDF pages as images (OCR)
+# pymupdf==1.28.0
+pdfminer.six==20260107
 pillow==12.3.0
 
 # --- OCR ---

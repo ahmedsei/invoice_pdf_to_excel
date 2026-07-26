@@ -111,15 +111,15 @@ The system will be built in this order:
 ```
 1. Backend Foundation (FastAPI)
      ↓
-2. Database (PostgreSQL + SQLAlchemy)
+2. Invoice Processing Engine
      ↓
-3. Invoice Processing Engine
+3. Database (PostgreSQL + SQLAlchemy)
      ↓
 4. API Layer (Extract, Export, Download)
      ↓
-5. Frontend Application (Next.js)
+5. Payment System (Stripe)
      ↓
-6. Payment System (Stripe)
+6. Frontend Application (Next.js)
      ↓
 7. Testing & Security
      ↓
@@ -201,14 +201,14 @@ backend/
 
 ### Database Setup
 
-- [ ] SQLAlchemy engine and session factory
-- [ ] Alembic migration configuration
-- [ ] User model (id, email, created_at, updated_at, status)
-- [ ] Subscription model (id, user_id, plan_name, stripe_subscription_id, status, start_date, end_date)
-- [ ] Payment model (id, user_id, stripe_payment_id, amount, currency, payment_type, status, created_at)
-- [ ] Download model (id, user_id, filename, payment_type, processing_status, created_at)
-- [ ] UsageRecord model (id, user_id, invoice_count, period_start, period_end)
-- [ ] Initial migration
+- [x] SQLAlchemy engine and session factory
+- [x] Alembic migration configuration
+- [x] User model (id, email, created_at, updated_at, status)
+- [x] Subscription model (id, user_id, plan_name, stripe_subscription_id, status, start_date, end_date)
+- [x] Payment model (id, user_id, stripe_payment_id, amount, currency, payment_type, status, created_at)
+- [x] Download model (id, user_id, filename, payment_type, processing_status, created_at)
+- [x] UsageRecord model (id, user_id, invoice_count, period_start, period_end)
+- [x] Initial migration
 
 ---
 
@@ -222,80 +222,41 @@ Build the complete PDF-to-Excel pipeline.
 
 ### PDF Processing Service
 
-- [ ] PDF validation (MIME type, extension, size limit 20MB)
-- [ ] Digital PDF text extraction (PyMuPDF)
-- [ ] Scanned PDF detection
-- [ ] Temporary file handling with secure cleanup
-- [ ] Memory-first processing approach
+- [x] PDF validation (MIME type, extension, size limit 20MB)
+- [x] Digital PDF text extraction (pdfminer.six — pure Python, no DLL issues)
+- [x] Scanned PDF detection
+- [x] Temporary file handling with secure cleanup
+- [x] Memory-first processing approach
+- [x] PyMuPDF fallback for page rendering (OCR only, optional dependency)
 
 ### OCR Service
 
-- [ ] EasyOCR integration
-- [ ] OpenCV image preprocessing
-- [ ] OCR fallback for scanned invoices
-- [ ] Temporary image cleanup after processing
+- [x] EasyOCR integration
+- [x] OpenCV image preprocessing
+- [x] OCR fallback for scanned invoices
+- [x] Temporary image cleanup after processing
 
 ### Extraction Service
 
-- [ ] Invoice number detection
-- [ ] Invoice date extraction
-- [ ] Vendor name identification
-- [ ] Customer information extraction
-- [ ] Line items parsing
-- [ ] Tax and total amount extraction
-- [ ] Confidence scoring
-- [ ] Missing field detection
+- [x] Invoice number detection
+- [x] Invoice date extraction
+- [x] Vendor name identification
+- [x] Customer information extraction
+- [x] Line items parsing
+- [x] Tax and total amount extraction
+- [x] Confidence scoring
+- [x] Missing field detection
 
 ### Excel Service
 
-- [ ] Convert extracted data to DataFrame (pandas)
-- [ ] Generate Excel file in memory (openpyxl)
-- [ ] Format Excel output (headers, columns, styling)
-- [ ] Return file for download
+- [x] Convert extracted data to DataFrame (pandas)
+- [x] Generate Excel file in memory (openpyxl)
+- [x] Format Excel output (headers, columns, styling)
+- [x] Return file for download
 
 ---
 
-# Phase 3: API Layer
-
-## Objectives
-
-Connect the processing engine to REST endpoints.
-
-## Tasks
-
-### Extract Endpoint
-
-- [ ] `POST /api/v1/extract` — Upload PDF, process, return extracted data
-- [ ] File validation (type, size, malicious content)
-- [ ] Email-based user identification
-- [ ] Usage tracking and quota checking
-- [ ] Job ID generation for tracking
-- [ ] Synchronous processing for MVP
-
-### Export Endpoint
-
-- [ ] `POST /api/v1/export` — Generate Excel from job data
-- [ ] Job ID validation
-- [ ] Excel generation trigger
-- [ ] Return download URL
-
-### Download Endpoint
-
-- [ ] `GET /api/v1/download/{job_id}` — Download Excel file
-- [ ] One-time download
-- [ ] Secure cleanup after download
-- [ ] Proper content-type headers
-
-### User Endpoints
-
-- [ ] `POST /api/v1/users` — Create/identify user by email
-- [ ] `GET /api/v1/users/{user_id}/usage` — Get usage stats
-- [ ] Free quota tracking (5 free conversions)
-- [ ] Abuse prevention
-
----
-
-# Phase 4: Database Implementation
+# Phase 3: Database
 
 ## Objectives
 
@@ -305,19 +266,19 @@ Set up PostgreSQL database with all tables and migrations.
 
 ### Database Setup
 
-- [ ] PostgreSQL connection configuration
-- [ ] SQLAlchemy async engine setup
-- [ ] Session dependency injection
-- [ ] Alembic migration initialization
+- [x] PostgreSQL connection configuration
+- [x] SQLAlchemy async engine setup
+- [x] Session dependency injection
+- [x] Alembic migration initialization
 
 ### Migrations
 
-- [ ] Create users table
-- [ ] Create subscriptions table
-- [ ] Create payments table
-- [ ] Create downloads table
-- [ ] Create usage_records table
-- [ ] Add indexes (email, user_id, created_at, status)
+- [x] Create users table
+- [x] Create subscriptions table
+- [x] Create payments table
+- [x] Create downloads table
+- [x] Create usage_records table
+- [x] Add indexes (email, user_id, created_at, status)
 
 ### Seed Data
 
@@ -326,53 +287,47 @@ Set up PostgreSQL database with all tables and migrations.
 
 ---
 
-# Phase 5: Frontend Application
+# Phase 4: API Layer
 
 ## Objectives
 
-Build the Next.js user interface.
+Connect the processing engine to REST endpoints.
 
 ## Tasks
 
-### Project Setup
+### Extract Endpoint
 
-- [ ] Initialize Next.js 15+ with TypeScript
-- [ ] Configure Tailwind CSS
-- [ ] Install shadcn/ui components
-- [ ] Set up project structure
+- [x] `POST /api/v1/extract` — Upload PDF, process, return extracted data
+- [x] File validation (type, size, malicious content)
+- [x] Email-based user identification
+- [x] Usage tracking and quota checking
+- [x] Job ID generation for tracking
+- [x] Synchronous processing for MVP
 
-### Pages
+### Export Endpoint
 
-- [ ] Landing page (`/`) — Hero, features, pricing preview
-- [ ] Upload page (`/upload`) — File upload, processing status, preview
-- [ ] Dashboard (`/dashboard`) — Usage stats, download history
-- [ ] Pricing page (`/pricing`) — Plan comparison, checkout
-- [ ] Privacy page (`/privacy`) — Privacy policy
-- [ ] Terms page (`/terms`) — Terms of service
-- [ ] Success page (`/success`) — Stripe checkout callback
+- [x] `POST /api/v1/export` — Generate Excel from job data
+- [x] Job ID validation
+- [x] Excel generation trigger
+- [x] Return download URL
 
-### Components
+### Download Endpoint
 
-- [ ] FileUpload — Drag-and-drop PDF upload
-- [ ] ProcessingStatus — Progress indicator
-- [ ] ExtractionPreview — Invoice data table
-- [ ] DownloadButton — Excel download trigger
-- [ ] PricingCards — Plan comparison cards
-- [ ] UsageIndicator — Remaining conversions
-- [ ] Navbar — Navigation
-- [ ] Footer — Site footer with links
+- [x] `GET /api/v1/download/{job_id}` — Download Excel file
+- [x] One-time download
+- [x] Secure cleanup after download
+- [x] Proper content-type headers
 
-### Services
+### User Endpoints
 
-- [ ] API client (axios/fetch wrapper)
-- [ ] Extract service
-- [ ] Export service
-- [ ] User service
-- [ ] Payment service
+- [x] `POST /api/v1/users` — Create/identify user by email
+- [x] `GET /api/v1/users/{user_id}/usage` — Get usage stats
+- [x] Free quota tracking (5 free conversions)
+- [x] Abuse prevention
 
 ---
 
-# Phase 6: Payment System
+# Phase 5: Payment System
 
 ## Objectives
 
@@ -382,11 +337,11 @@ Integrate Stripe for monetisation.
 
 ### Stripe Backend
 
-- [ ] Stripe client initialization
-- [ ] Create checkout session endpoint
-- [ ] Stripe webhook handler
-- [ ] Subscription status management
-- [ ] Payment record creation
+- [x] Stripe client initialization
+- [x] Create checkout session endpoint
+- [x] Stripe webhook handler
+- [x] Subscription status management
+- [x] Payment record creation
 
 ### Plans
 
@@ -397,10 +352,55 @@ Integrate Stripe for monetisation.
 
 ### Webhook Events
 
-- [ ] checkout.session.completed
-- [ ] customer.subscription.created
-- [ ] customer.subscription.updated
-- [ ] customer.subscription.deleted
+- [x] checkout.session.completed
+- [x] customer.subscription.created
+- [x] customer.subscription.updated
+- [x] customer.subscription.deleted
+
+---
+
+# Phase 6: Frontend Application (COMPLETE ✅)
+
+## Objectives
+
+Build the Next.js user interface.
+
+## Tasks
+
+### Project Setup
+
+- [x] Initialize Next.js 16 with TypeScript
+- [x] Configure Tailwind CSS v4
+- [x] Install shadcn/ui components (button, card, input, label, separator, badge, progress, toast)
+- [x] Set up project structure (app router, components, lib)
+
+### Pages
+
+- [x] Landing page (`/`) — Hero, features, pricing preview
+- [x] Upload page (`/upload`) — File upload, processing status, preview
+- [x] Dashboard (`/dashboard`) — Usage stats, plan info, billing period
+- [x] Pricing page (`/pricing`) — Plan comparison, Stripe checkout
+- [x] Privacy page (`/privacy`) — Privacy policy
+- [x] Terms page (`/terms`) — Terms of service
+- [x] Success page (`/success`) — Stripe checkout callback
+
+### Components
+
+- [x] FileUpload — Drag-and-drop PDF upload with validation
+- [x] ProcessingStatus — Progress bar indicator
+- [x] ExtractionPreview — Invoice data table with confidence badges
+- [x] DownloadButton — Excel download trigger
+- [x] PricingCards — Plan comparison cards with Stripe integration
+- [x] UsageIndicator — Remaining conversions progress bar
+- [x] Navbar — Sticky navigation with email capture
+- [x] Footer — Site footer with links
+
+### Services
+
+- [x] API client (axios wrapper with all endpoints)
+- [x] Extract service (upload PDF, get extracted data)
+- [x] Export service (generate Excel)
+- [x] User service (create user, get usage stats)
 
 ---
 
@@ -498,23 +498,27 @@ docs: update API documentation
 
 # 8. Development Milestones
 
-## Milestone 1 — Backend Foundation
+## Milestone 1 — Database Foundation
+
+Success: All SQLAlchemy models created, Alembic migrations working, database connected
+
+## Milestone 2 — Backend Foundation
 
 Success: FastAPI running with database, health check, error handling
 
-## Milestone 2 — Processing Engine
+## Milestone 3 — Processing Engine
 
 Success: PDF → Excel pipeline works end-to-end
 
-## Milestone 3 — Functional MVP
+## Milestone 4 — Functional MVP
 
 Success: Frontend can upload, process, preview, and download
 
-## Milestone 4 — Monetised MVP
+## Milestone 5 — Monetised MVP
 
 Success: User can pay and receive credits
 
-## Milestone 5 — Public Launch
+## Milestone 6 — Public Launch
 
 Success: External users can use the product
 

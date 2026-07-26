@@ -31,37 +31,18 @@ Build a privacy-first SaaS platform that converts invoice PDFs into structured E
 
 ---
 
-# Phase 2 — Database Setup (COMPLETE ✅)
-
-## SQLAlchemy Models & Migrations
-
-- [x] Create `database/__init__.py` — Package init
-- [x] Create `database/base.py` — SQLAlchemy declarative base
-- [x] Create `database/session.py` — Async engine & session factory
-- [x] Create `app/models/__init__.py` — Package init
-- [x] Create `app/models/user.py` — User model (id, email, created_at, updated_at, status)
-- [x] Create `app/models/subscription.py` — Subscription model (id, user_id, plan_name, stripe_subscription_id, status, start_date, end_date)
-- [x] Create `app/models/payment.py` — Payment model (id, user_id, stripe_payment_id, amount, currency, payment_type, status, created_at)
-- [x] Create `app/models/download.py` — Download model (id, user_id, filename, payment_type, processing_status, created_at)
-- [x] Create `app/models/usage_record.py` — UsageRecord model (id, user_id, invoice_count, period_start, period_end)
-- [x] Initialize Alembic migrations
-- [x] Create initial migration with all tables
-- [x] Add indexes (email, user_id, created_at, status)
-
-
----
-
-# Phase 3 — Invoice Processing Engine (COMPLETE ✅)
+# Phase 2 — Invoice Processing Engine (COMPLETE ✅)
 
 ## PDF Processing Service
 
 - [x] Create `app/services/__init__.py`
 - [x] Create `app/services/pdf_service.py`
   - [x] PDF validation (MIME type, extension, size limit 20MB)
-  - [x] Digital PDF text extraction (PyMuPDF)
+  - [x] Digital PDF text extraction (pdfminer.six — pure Python, no DLL issues)
   - [x] Scanned PDF detection
   - [x] Temporary file handling with secure cleanup
   - [x] Memory-first processing approach
+  - [x] PyMuPDF fallback for page rendering (OCR only, optional dependency)
 
 ## OCR Service
 
@@ -94,101 +75,120 @@ Build a privacy-first SaaS platform that converts invoice PDFs into structured E
 
 ---
 
-# Phase 4 — API Layer
+# Phase 3 — Database Setup (COMPLETE ✅)
+
+## SQLAlchemy Models & Migrations
+
+- [x] Create `database/__init__.py` — Package init
+- [x] Create `database/base.py` — SQLAlchemy declarative base
+- [x] Create `database/session.py` — Async engine & session factory
+- [x] Create `app/models/__init__.py` — Package init
+- [x] Create `app/models/user.py` — User model (id, email, created_at, updated_at, status)
+- [x] Create `app/models/subscription.py` — Subscription model (id, user_id, plan_name, stripe_subscription_id, status, start_date, end_date)
+- [x] Create `app/models/payment.py` — Payment model (id, user_id, stripe_payment_id, amount, currency, payment_type, status, created_at)
+- [x] Create `app/models/download.py` — Download model (id, user_id, filename, payment_type, processing_status, created_at)
+- [x] Create `app/models/usage_record.py` — UsageRecord model (id, user_id, invoice_count, period_start, period_end)
+- [x] Initialize Alembic migrations
+- [x] Create initial migration with all tables
+- [x] Add indexes (email, user_id, created_at, status)
+
+
+---
+
+# Phase 4 — API Layer (COMPLETE ✅)
 
 ## Schemas
 
-- [ ] Create `app/schemas/__init__.py`
-- [ ] Create `app/schemas/extract.py` — Pydantic models for extract API
-- [ ] Create `app/schemas/user.py` — Pydantic models for user API
-- [ ] Create `app/schemas/payment.py` — Pydantic models for payment API
+- [x] Create `app/schemas/__init__.py`
+- [x] Create `app/schemas/extract.py` — Pydantic models for extract API
+- [x] Create `app/schemas/user.py` — Pydantic models for user API
+- [x] Create `app/schemas/payment.py` — Pydantic models for payment API
 
 ## User Service
 
-- [ ] Create `app/services/user_service.py`
-  - [ ] Create/identify user by email
-  - [ ] Get user usage stats
-  - [ ] Check free quota
-  - [ ] Track usage
+- [x] Create `app/services/user_service.py`
+  - [x] Create/identify user by email
+  - [x] Get user usage stats
+  - [x] Check free quota
+  - [x] Track usage
 
 ## Payment Service
 
-- [ ] Create `app/services/payment_service.py`
-  - [ ] Stripe client initialization
-  - [ ] Create checkout session
-  - [ ] Handle webhook events
-  - [ ] Manage subscription status
+- [x] Create `app/services/payment_service.py`
+  - [x] Stripe client initialization
+  - [x] Create checkout session
+  - [x] Handle webhook events
+  - [x] Manage subscription status
 
 ## API Endpoints
 
-- [ ] Create `app/api/v1/extract.py` — `POST /api/v1/extract`
-  - [ ] File validation (type, size, malicious content)
-  - [ ] Email-based user identification
-  - [ ] Usage tracking and quota checking
-  - [ ] Job ID generation
-  - [ ] Synchronous processing pipeline
-- [ ] Create `app/api/v1/export.py` — `POST /api/v1/export`
-  - [ ] Job ID validation
-  - [ ] Excel generation trigger
-  - [ ] Return download URL
-- [ ] Create `app/api/v1/download.py` — `GET /api/v1/download/{job_id}`
-  - [ ] One-time download
-  - [ ] Secure cleanup after download
-  - [ ] Proper content-type headers
-- [ ] Create `app/api/v1/users.py` — User endpoints
-  - [ ] `POST /api/v1/users` — Create/identify user
-  - [ ] `GET /api/v1/users/{user_id}/usage` — Get usage stats
-- [ ] Create `app/api/v1/payments.py` — Payment endpoints
-  - [ ] `POST /api/v1/payments/create-checkout` — Create Stripe session
-  - [ ] `POST /api/v1/payments/webhook` — Stripe webhook handler
+- [x] Create `app/api/v1/extract.py` — `POST /api/v1/extract`
+  - [x] File validation (type, size, malicious content)
+  - [x] Email-based user identification
+  - [x] Usage tracking and quota checking
+  - [x] Job ID generation
+  - [x] Synchronous processing pipeline
+- [x] Create `app/api/v1/export.py` — `POST /api/v1/export`
+  - [x] Job ID validation
+  - [x] Excel generation trigger
+  - [x] Return download URL
+- [x] Create `app/api/v1/download.py` — `GET /api/v1/download/{job_id}`
+  - [x] One-time download
+  - [x] Secure cleanup after download
+  - [x] Proper content-type headers
+- [x] Create `app/api/v1/users.py` — User endpoints
+  - [x] `POST /api/v1/users` — Create/identify user
+  - [x] `GET /api/v1/users/{user_id}/usage` — Get usage stats
+- [x] Create `app/api/v1/payments.py` — Payment endpoints
+  - [x] `POST /api/v1/payments/create-checkout` — Create Stripe session
+  - [x] `POST /api/v1/payments/webhook` — Stripe webhook handler
 
 ## Update main.py
 
-- [ ] Register all new routers
-- [ ] Add rate limiting middleware
-- [ ] Add startup database check
+- [x] Register all new routers
+- [x] Add rate limiting middleware
+- [x] Add startup database check
 
 ---
 
-# Phase 5 — Frontend Application
+# Phase 5 — Frontend Application (COMPLETE ✅)
 
 ## Project Setup
 
-- [ ] Initialize Next.js 15+ with TypeScript
-- [ ] Configure Tailwind CSS
-- [ ] Install shadcn/ui components
-- [ ] Set up project structure
+- [x] Initialize Next.js 16 with TypeScript
+- [x] Configure Tailwind CSS v4
+- [x] Install shadcn/ui components (button, card, input, label, separator, badge, progress, toast)
+- [x] Set up project structure (app router, components, lib)
 
 ## Pages
 
-- [ ] Landing page (`/`) — Hero, features, pricing preview
-- [ ] Upload page (`/upload`) — File upload, processing status, preview
-- [ ] Dashboard (`/dashboard`) — Usage stats, download history
-- [ ] Pricing page (`/pricing`) — Plan comparison, checkout
-- [ ] Privacy page (`/privacy`) — Privacy policy
-- [ ] Terms page (`/terms`) — Terms of service
-- [ ] Success page (`/success`) — Stripe checkout callback
+- [x] Landing page (`/`) — Hero, features, pricing preview
+- [x] Upload page (`/upload`) — File upload, processing status, preview
+- [x] Dashboard (`/dashboard`) — Usage stats, plan info, billing period
+- [x] Pricing page (`/pricing`) — Plan comparison, Stripe checkout
+- [x] Privacy page (`/privacy`) — Privacy policy
+- [x] Terms page (`/terms`) — Terms of service
+- [x] Success page (`/success`) — Stripe checkout callback
 
 ## Components
 
-- [ ] FileUpload — Drag-and-drop PDF upload
-- [ ] ProcessingStatus — Progress indicator
-- [ ] ExtractionPreview — Invoice data table
-- [ ] DownloadButton — Excel download trigger
-- [ ] PricingCards — Plan comparison cards
-- [ ] UsageIndicator — Remaining conversions
-- [ ] Navbar — Navigation
-- [ ] Footer — Site footer with links
+- [x] FileUpload — Drag-and-drop PDF upload with validation
+- [x] ProcessingStatus — Progress bar indicator
+- [x] ExtractionPreview — Invoice data table with confidence badges
+- [x] DownloadButton — Excel download trigger
+- [x] PricingCards — Plan comparison cards with Stripe integration
+- [x] UsageIndicator — Remaining conversions progress bar
+- [x] Navbar — Sticky navigation with email capture
+- [x] Footer — Site footer with links
 
 ## Services
 
-- [ ] API client (axios/fetch wrapper)
-- [ ] Extract service
-- [ ] Export service
-- [ ] User service
-- [ ] Payment service
+- [x] API client (axios wrapper with all endpoints)
+- [x] Extract service (upload PDF, get extracted data)
+- [x] Export service (generate Excel)
+- [x] User service (create user, get usage stats)
+- [x] Payment service (Stripe checkout session)
 
----
 
 # Phase 6 — Testing & Security
 

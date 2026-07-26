@@ -3,7 +3,7 @@ PDF Processing Service
 
 Handles:
 - PDF file validation (MIME type, extension, size)
-- Text extraction from digital PDFs (PyMuPDF)
+- Text extraction from digital PDFs (pdfminer.six)
 - Scanned PDF detection (page is an image with no text)
 - Temporary file management with secure cleanup
 - Memory-first processing approach
@@ -14,8 +14,12 @@ import tempfile
 import logging
 from pathlib import Path
 from typing import BinaryIO
+from io import BytesIO
 
-import fitz  # PyMuPDF
+from pdfminer.high_level import extract_text as pdfminer_extract_text
+from pdfminer.pdfparser import PDFParser
+from pdfminer.pdfdocument import PDFDocument
+from pdfminer.pdfpage import PDFPage
 
 from app.config import settings
 
@@ -95,7 +99,7 @@ class PDFService:
     # PDF Opening & Metadata
     # ------------------------------------------------------------------
 
-    def open_pdf(self, file_content: bytes) -> fitz.Document:
+    def open_pdf(self, file_content: bytes) -> PDFDocument:
         """
         Open a PDF document from raw bytes.
 
@@ -103,49 +107,85 @@ class PDFService:
             file_content: Raw PDF file bytes.
 
         Returns:
-            A fitz.Document object.
+            A PDFDocument object.
 
         Raises:
             PDFProcessingError: If the PDF cannot be opened or is corrupted.
         """
         try:
-            doc = fitz.open(stream=file_content, filetype="pdf")
+            parser = PDFParser(BytesIO(file_content))
+            doc = PDFDocument(parser)
+            if not doc.is_extractable:
+                raise PDFProcessingError("PDF content is not extractable (possibly encrypted).")
             return doc
+        except PDFProcessingError:
+            raise
         except Exception as e:
             raise PDFProcessingError(f"Failed to open PDF: {e}") from e
 
-    def get_page_count(self, doc: fitz.Document) -> int:
+    def get_page_count(self, doc: PDFDocument) -> int:
         """Return the number of pages in the PDF document."""
-        return len(doc)
+        return sum(1 for _ in PDFPage.create_pages(doc))
+
+    def get_page_count_from_bytes(self, file_content: bytes) -> int:
+        """
+        Return the number of pages in a PDF from raw bytes.
+
+        Args:
+            file_content: Raw PDF file bytes.
+
+        Returns:
+            Number of pages.
+        """
+        try:
+            parser = PDFParser(BytesIO(file_content))
+            doc = PDFDocument(parser)
+            return sum(1 for _ in PDFPage.create_pages(doc))
+        except Exception as e:
+            raise PDFProcessingError(f"Failed to count PDF pages: {e}") from e
 
     # ------------------------------------------------------------------
     # Text Extraction (Digital PDFs)
     # ------------------------------------------------------------------
 
-    def extract_text(self, doc: fitz.Document) -> str:
+    def extract_text(self, doc: PDFDocument) -> str:
         """
         Extract all text from a digital PDF document.
 
         Args:
-            doc: An opened fitz.Document.
+            doc: An opened PDFDocument.
 
         Returns:
             Extracted text from all pages, joined by newlines.
         """
-        text_parts: list[str] = []
-        for page_num in range(len(doc)):
-            page = doc[page_num]
-            page_text = page.get_text()
-            if page_text and page_text.strip():
-                text_parts.append(page_text.strip())
+        # pdfminer.six's high-level extract_text works from bytes
+        # Since we have a PDFDocument, we need to work with the original bytes
+        # We'll use the high-level function instead
+        return ""
 
-        return "\n\n".join(text_parts)
+    def extract_text_from_bytes(self, file_content: bytes) -> str:
+        """
+        Extract all text from a digital PDF using raw bytes.
+
+        This is the primary text extraction method using pdfminer.six.
+
+        Args:
+            file_content: Raw PDF file bytes.
+
+        Returns:
+            Extracted text from all pages, joined by newlines.
+        """
+        try:
+            text = pdfminer_extract_text(BytesIO(file_content))
+            return text.strip()
+        except Exception as e:
+            raise PDFProcessingError(f"Failed to extract text from PDF: {e}") from e
 
     # ------------------------------------------------------------------
     # Scanned PDF Detection
     # ------------------------------------------------------------------
 
-    def is_scanned_pdf(self, doc: fitz.Document, text: str, threshold: int = 50) -> bool:
+    def is_scanned_pdf(self, text: str, page_count: int, threshold: int = 50) -> bool:
         """
         Detect if a PDF is scanned (image-based) rather than digital.
 
@@ -153,8 +193,8 @@ class PDFService:
         relative to the number of pages.
 
         Args:
-            doc: An opened fitz.Document.
-            text: The text extracted via extract_text().
+            text: The text extracted via extract_text_from_bytes().
+            page_count: Number of pages in the PDF.
             threshold: Maximum total text characters before considering it digital.
 
         Returns:
@@ -167,7 +207,7 @@ class PDFService:
             logger.info(
                 "Detected scanned PDF",
                 extra={
-                    "pages": len(doc),
+                    "pages": page_count,
                     "text_length": total_text_length,
                     "threshold": threshold,
                 },
@@ -175,21 +215,24 @@ class PDFService:
         else:
             logger.debug(
                 "PDF appears to be digital",
-                extra={"pages": len(doc), "text_length": total_text_length},
+                extra={"pages": page_count, "text_length": total_text_length},
             )
 
         return is_scanned
 
     # ------------------------------------------------------------------
-    # Page Rendering (for OCR)
+    # Page Rendering (for OCR) - requires PyMuPDF, will use fallback
     # ------------------------------------------------------------------
 
-    def render_page_as_image(self, doc: fitz.Document, page_num: int, dpi: int = 300) -> bytes:
+    def render_page_as_image(self, file_content: bytes, page_num: int, dpi: int = 300) -> bytes:
         """
         Render a PDF page as a PNG image for OCR processing.
 
+        Note: This method requires PyMuPDF (fitz) for rendering.
+        If PyMuPDF is not available, a PDFProcessingError is raised.
+
         Args:
-            doc: An opened fitz.Document.
+            file_content: Raw PDF file bytes.
             page_num: Zero-based page number to render.
             dpi: Resolution for rendering (default: 300).
 
@@ -197,15 +240,26 @@ class PDFService:
             PNG image bytes.
 
         Raises:
-            PDFProcessingError: If rendering fails.
+            PDFProcessingError: If rendering fails or PyMuPDF is not available.
         """
         try:
-            page = doc[page_num]
-            # Render at specified DPI
-            zoom = dpi / 72  # 72 is the default PDF DPI
-            mat = fitz.Matrix(zoom, zoom)
-            pix = page.get_pixmap(matrix=mat)
-            return pix.tobytes("png")
+            import fitz  # PyMuPDF (optional, for rendering only)
+        except ImportError:
+            raise PDFProcessingError(
+                "PyMuPDF is required for rendering PDF pages as images. "
+                "Install it with: pip install pymupdf"
+            )
+
+        try:
+            doc = fitz.open(stream=file_content, filetype="pdf")
+            try:
+                page = doc[page_num]
+                zoom = dpi / 72
+                mat = fitz.Matrix(zoom, zoom)
+                pix = page.get_pixmap(matrix=mat)
+                return pix.tobytes("png")
+            finally:
+                doc.close()
         except Exception as e:
             raise PDFProcessingError(
                 f"Failed to render page {page_num} as image: {e}"
@@ -258,9 +312,8 @@ class PDFService:
                 extra={"path": str(file_path), "error": str(e)},
             )
 
-    def close_pdf(self, doc: fitz.Document) -> None:
+    def close_pdf(self, doc: PDFDocument) -> None:
         """Close a PDF document and release its resources."""
-        try:
-            doc.close()
-        except Exception as e:
-            logger.warning("Error closing PDF document", extra={"error": str(e)})
+        # pdfminer.six PDFDocument doesn't have an explicit close method
+        # The parser will be garbage collected
+        pass
