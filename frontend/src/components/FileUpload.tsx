@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef } from "react";
-import { Upload, FileText, X } from "lucide-react";
+import { Upload, FileText, X, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 
@@ -86,10 +86,10 @@ export default function FileUpload({
     <div className="w-full">
       {!selectedFile ? (
         <div
-          className={`relative flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-xl transition-colors cursor-pointer ${
+          className={`relative flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-xl transition-all duration-200 cursor-pointer ${
             dragActive
-              ? "border-primary bg-primary/5"
-              : "border-muted-foreground/25 hover:border-primary/50"
+              ? "border-primary bg-primary/5 scale-[1.01] shadow-lg shadow-primary/10"
+              : "border-muted-foreground/25 hover:border-primary/50 hover:bg-muted/30"
           }`}
           onDragEnter={handleDrag}
           onDragLeave={handleDrag}
@@ -97,16 +97,22 @@ export default function FileUpload({
           onDrop={handleDrop}
           onClick={() => inputRef.current?.click()}
         >
-          <div className="flex flex-col items-center gap-3 p-6 text-center">
-            <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center">
-              <Upload className="h-6 w-6 text-primary" />
+          <div className="flex flex-col items-center gap-4 p-6 text-center">
+            <div className={`h-14 w-14 rounded-2xl flex items-center justify-center transition-all duration-300 ${
+              dragActive
+                ? "gradient-primary scale-110 shadow-lg shadow-primary/25"
+                : "bg-primary/10"
+            }`}>
+              <Upload className={`h-7 w-7 transition-colors ${
+                dragActive ? "text-primary-foreground" : "text-primary"
+              }`} />
             </div>
             <div>
-              <p className="font-semibold">
-                Drag & drop your invoice PDF
+              <p className="font-semibold text-base">
+                {dragActive ? "Drop your file here" : "Drag & drop your financial document"}
               </p>
               <p className="text-sm text-muted-foreground mt-1">
-                or click to browse (max 20MB)
+                or <span className="text-primary font-medium underline underline-offset-2">click to browse</span> (PDF, max 20MB)
               </p>
             </div>
           </div>
@@ -119,10 +125,12 @@ export default function FileUpload({
           />
         </div>
       ) : (
-        <div className="rounded-xl border p-4">
-          <div className="flex items-center justify-between mb-3">
+        <div className="rounded-xl border bg-card p-5">
+          <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-3">
-              <FileText className="h-8 w-8 text-primary" />
+              <div className="h-10 w-10 rounded-xl gradient-primary flex items-center justify-center shadow-sm shadow-primary/20">
+                <FileText className="h-5 w-5 text-primary-foreground" />
+              </div>
               <div>
                 <p className="font-medium text-sm truncate max-w-[250px]">
                   {selectedFile.name}
@@ -136,17 +144,28 @@ export default function FileUpload({
               <button
                 onClick={handleRemove}
                 className="h-8 w-8 rounded-full hover:bg-muted flex items-center justify-center transition-colors"
+                title="Remove file"
               >
                 <X className="h-4 w-4" />
               </button>
             )}
           </div>
           {isProcessing && (
-            <div className="space-y-2">
-              <Progress value={progress} className="h-2" />
-              <p className="text-xs text-muted-foreground text-center">
-                {progress < 100 ? "Processing invoice..." : "Complete!"}
-              </p>
+            <div className="space-y-3">
+              <Progress value={progress} className="h-2.5" />
+              <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+                {progress < 100 ? (
+                  <>
+                    <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
+                    <span>Processing document... {progress}%</span>
+                  </>
+                ) : (
+                  <>
+                    <svg className="h-3.5 w-3.5 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
+                    <span className="text-green-600 dark:text-green-400 font-medium">Complete!</span>
+                  </>
+                )}
+              </div>
             </div>
           )}
         </div>

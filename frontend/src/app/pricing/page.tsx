@@ -1,22 +1,48 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { createCheckout, createUser } from "@/lib/api";
-import { Check, Loader2, ArrowLeft } from "lucide-react";
+import { Check, Loader2, ArrowLeft, FileText } from "lucide-react";
 import Link from "next/link";
 
-const plans = [
+// African timezones for location-based pricing detection
+const AFRICA_TIMEZONES: string[] = [
+  "Africa/Abidjan", "Africa/Accra", "Africa/Addis_Ababa", "Africa/Algiers",
+  "Africa/Asmara", "Africa/Bamako", "Africa/Bangui", "Africa/Banjul",
+  "Africa/Bissau", "Africa/Blantyre", "Africa/Brazzaville", "Africa/Bujumbura",
+  "Africa/Cairo", "Africa/Casablanca", "Africa/Ceuta", "Africa/Conakry",
+  "Africa/Dakar", "Africa/Dar_es_Salaam", "Africa/Djibouti", "Africa/Douala",
+  "Africa/El_Aaiun", "Africa/Freetown", "Africa/Gaborone", "Africa/Harare",
+  "Africa/Johannesburg", "Africa/Juba", "Africa/Kampala", "Africa/Khartoum",
+  "Africa/Kigali", "Africa/Kinshasa", "Africa/Lagos", "Africa/Libreville",
+  "Africa/Lome", "Africa/Luanda", "Africa/Lubumbashi", "Africa/Lusaka",
+  "Africa/Malabo", "Africa/Maputo", "Africa/Maseru", "Africa/Mbabane",
+  "Africa/Mogadishu", "Africa/Monrovia", "Africa/Nairobi", "Africa/Ndjamena",
+  "Africa/Niamey", "Africa/Nouakchott", "Africa/Ouagadougou", "Africa/Porto-Novo",
+  "Africa/Sao_Tome", "Africa/Tripoli", "Africa/Tunis", "Africa/Windhoek",
+];
+
+function isAfricanUser(): boolean {
+  try {
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return AFRICA_TIMEZONES.includes(timezone);
+  } catch {
+    return false;
+  }
+}
+
+const basePlans = [
   {
     name: "Free",
     price: "$0",
     period: "/month",
-    conversions: 5,
+    documents: 10,
     features: [
-      "5 invoice conversions/month",
-      "Digital PDF support",
+      "10 documents/month",
+      "PDF document support",
       "Excel download",
       "Email-based tracking",
       "No credit card required",
@@ -26,47 +52,51 @@ const plans = [
   },
   {
     name: "Starter",
-    price: "$9",
+    globalPrice: "$9",
+    africaPrice: "$5",
     period: "/month",
-    conversions: 50,
+    documents: 100,
     features: [
-      "50 invoice conversions/month",
-      "Digital & scanned PDF support",
+      "100 documents/month",
+      "Digital & scanned document support",
       "Excel download",
       "Priority processing",
       "Email support",
     ],
-    priceId: "price_starter", // Replace with actual Stripe price ID
-    highlighted: true,
+    priceId: "price_starter",
+    highlighted: false,
   },
   {
     name: "Professional",
-    price: "$19",
+    globalPrice: "$29",
+    africaPrice: "$15",
     period: "/month",
-    conversions: 150,
+    documents: 500,
     features: [
-      "150 invoice conversions/month",
-      "Digital & scanned PDF support",
+      "500 documents/month",
+      "Digital & scanned document support",
       "Excel download",
       "Priority processing",
       "Priority email support",
     ],
-    priceId: "price_professional", // Replace with actual Stripe price ID
-    highlighted: false,
+    priceId: "price_professional",
+    highlighted: true,
+    badge: "Most Popular",
   },
   {
-    name: "Enterprise",
-    price: "$49",
+    name: "Business",
+    globalPrice: "$79",
+    africaPrice: "$39",
     period: "/month",
-    conversions: "Unlimited",
+    documents: 2000,
     features: [
-      "Unlimited invoice conversions",
-      "Digital & scanned PDF support",
+      "2,000 documents/month",
+      "Digital & scanned document support",
       "Excel download",
       "Highest processing priority",
-      "Dedicated support",
+      "Priority email support",
     ],
-    priceId: "price_enterprise", // Replace with actual Stripe price ID
+    priceId: "price_business",
     highlighted: false,
   },
 ];
@@ -74,6 +104,20 @@ const plans = [
 export default function PricingPage() {
   const [email, setEmail] = useState("");
   const [checkoutLoading, setCheckoutLoading] = useState<string | null>(null);
+  const [isAfrica, setIsAfrica] = useState(false);
+
+  useEffect(() => {
+    setIsAfrica(isAfricanUser());
+  }, []);
+
+  // Resolve the display price for each plan based on location
+  const plans = basePlans.map((plan) => {
+    if (plan.name === "Free") return plan;
+    return {
+      ...plan,
+      price: isAfrica ? plan.africaPrice : plan.globalPrice,
+    };
+  });
 
   const handleSubscribe = async (planName: string, priceId: string | null) => {
     if (!priceId) return;
@@ -81,7 +125,6 @@ export default function PricingPage() {
     setCheckoutLoading(planName);
 
     try {
-      // Get or create user
       const storedEmail = sessionStorage.getItem("user_email") || email;
       if (!storedEmail) {
         alert("Please enter your email first.");
@@ -92,7 +135,6 @@ export default function PricingPage() {
       const user = await createUser(storedEmail);
       const result = await createCheckout(priceId, user.user_id);
 
-      // Redirect to Stripe checkout
       window.location.href = result.url;
     } catch (err) {
       console.error("Checkout failed:", err);
@@ -113,9 +155,13 @@ export default function PricingPage() {
       </Link>
 
       <div className="text-center mb-12">
-        <h1 className="text-4xl font-bold mb-4">Simple, Transparent Pricing</h1>
+        <div className="inline-flex items-center gap-2 rounded-full border bg-background/80 backdrop-blur-sm px-4 py-1.5 text-sm mb-4">
+          <FileText className="h-4 w-4 text-primary" />
+          <span className="font-medium">Simple Pricing</span>
+        </div>
+        <h1 className="text-4xl font-bold mb-4">Transparent Pricing for Every Team</h1>
         <p className="text-lg text-muted-foreground max-w-xl mx-auto">
-          Start free. Upgrade when you need more conversions. No hidden fees.
+          Start free. Upgrade when you need to process more documents. No hidden fees.
         </p>
       </div>
 
@@ -142,23 +188,25 @@ export default function PricingPage() {
                 : ""
             }`}
           >
-            {plan.highlighted && (
+            {plan.badge && (
               <div className="absolute -top-3 left-1/2 -translate-x-1/2">
                 <Badge className="bg-primary text-primary-foreground">
-                  Most Popular
+                  {plan.badge}
                 </Badge>
               </div>
             )}
             <CardHeader>
               <CardTitle>{plan.name}</CardTitle>
               <div className="mt-2">
-                <span className="text-4xl font-bold">{plan.price}</span>
-                <span className="text-muted-foreground ml-1">
-                  {plan.period}
-                </span>
+                <div className="flex items-baseline gap-1">
+                  <span className="text-4xl font-bold">{plan.price}</span>
+                  <span className="text-muted-foreground ml-1">
+                    {plan.period}
+                  </span>
+                </div>
               </div>
               <p className="text-sm text-muted-foreground mt-1">
-                {plan.conversions} conversions
+                {plan.documents} documents
               </p>
             </CardHeader>
             <CardContent className="flex-1 flex flex-col">

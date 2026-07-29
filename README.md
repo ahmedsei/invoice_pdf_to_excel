@@ -1,6 +1,12 @@
-# Invoice PDF → Excel Extractor
+# DocuFin — Financial Document Processing Platform
 
-A privacy-first SaaS application that converts invoice PDFs into structured Excel spreadsheets using intelligent PDF parsing and OCR. Built with FastAPI, Next.js, PostgreSQL, and Stripe, the platform processes invoices in real time without permanently storing uploaded documents.
+A privacy-first financial document processing platform for bookkeepers, accountants, and finance teams.
+Extract structured data from invoices, receipts, bank statements, purchase orders, tax documents, and payroll documents — all as PDF or scanned documents.
+
+Built with FastAPI, Next.js, PostgreSQL, and Stripe. The platform processes documents in real time without permanently storing uploaded files.
+
+> **Current support:** Invoices (PDF)
+> **Coming soon:** Receipts, Bank Statements, Purchase Orders, Tax Documents, Payroll
 
 ## Tech Stack
 
@@ -14,7 +20,7 @@ A privacy-first SaaS application that converts invoice PDFs into structured Exce
 ## Project Structure
 
 ```
-invoice_pdf_to_excel/
+docufin/
 ├── backend/
 │   ├── app/
 │   │   ├── api/          # API route handlers
@@ -24,7 +30,7 @@ invoice_pdf_to_excel/
 │   │   ├── config.py     # Application configuration
 │   │   └── main.py       # FastAPI application entry point
 │   └── requirements.txt  # Python dependencies
-├── frontend/             # Next.js application (coming soon)
+├── frontend/             # Next.js application
 ├── database/             # Database migrations
 ├── docs/                 # Documentation
 ├── tests/                # Test suite
@@ -97,9 +103,17 @@ cp .env.example .env
 uvicorn backend.app.main:app --reload --port 8000
 ```
 
-6. **Open the API documentation**
+6. **Start the frontend development server**
 
-Visit [http://localhost:8000/docs](http://localhost:8000/docs)
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+7. **Open the application**
+
+Visit [http://localhost:3000](http://localhost:3000)
 
 ## Development Workflow
 
@@ -118,6 +132,21 @@ pytest tests/
 
 # Run tests with coverage
 pytest tests/ --cov=backend/app
+```
+
+### Frontend
+
+```bash
+cd frontend
+
+# Start development server
+npm run dev
+
+# Build for production
+npm run build
+
+# Lint
+npm run lint
 ```
 
 ### Environment Variables
@@ -139,6 +168,24 @@ Copy `.env.example` to `.env` and configure:
 |--------|----------|-------------|
 | GET | `/` | API health check |
 | GET | `/health` | Health check for monitoring |
+| POST | `/api/v1/extract` | Upload and process a financial document |
+| POST | `/api/v1/export` | Generate Excel file from processed data |
+| GET | `/api/v1/download/{job_id}` | Download generated Excel file |
+| POST | `/api/v1/users` | Create or identify a user |
+| GET | `/api/v1/users/{user_id}/usage` | Get user usage statistics |
+| POST | `/api/v1/payments/create-checkout` | Create Stripe checkout session |
+
+## Roadmap
+
+- [x] Invoice PDF processing
+- [ ] Receipt processing
+- [ ] Bank statement processing
+- [ ] Purchase order processing
+- [ ] Tax document processing
+- [ ] Payroll document processing
+- [ ] Batch document processing
+- [ ] Team collaboration features
+- [ ] API access for integrations
 
 ## License
 

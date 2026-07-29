@@ -18,7 +18,7 @@ export default function TermsPage() {
         <section>
           <h2 className="text-xl font-semibold mb-3">1. Acceptance of Terms</h2>
           <p className="text-muted-foreground">
-            By using InvoiceExtract ("the Service"), you agree to these Terms of
+            By using DocuFin ("the Service"), you agree to these Terms of
             Service. If you do not agree, do not use the Service.
           </p>
         </section>
@@ -26,10 +26,11 @@ export default function TermsPage() {
         <section>
           <h2 className="text-xl font-semibold mb-3">2. Description of Service</h2>
           <p className="text-muted-foreground">
-            InvoiceExtract is a SaaS platform that converts invoice PDFs into
-            structured Excel files. The Service processes uploaded PDFs, extracts
-            invoice data, and provides downloadable Excel files. Uploaded documents
-            are not permanently stored.
+            DocuFin is a financial document processing platform that converts
+            invoices, receipts, bank statements, purchase orders, tax documents,
+            and payroll documents into structured Excel files. The Service processes
+            uploaded PDFs, extracts document data, and provides downloadable Excel
+            files. Uploaded documents are not permanently stored.
           </p>
         </section>
 
@@ -42,7 +43,7 @@ export default function TermsPage() {
             <li>Not attempt to abuse the Service or bypass usage limits</li>
             <li>Comply with all applicable laws and regulations</li>
             <li>
-              Only upload invoices you have the legal right to process
+              Only upload documents you have the legal right to process
             </li>
           </ul>
         </section>
@@ -50,7 +51,7 @@ export default function TermsPage() {
         <section>
           <h2 className="text-xl font-semibold mb-3">4. Usage Limits</h2>
           <p className="text-muted-foreground">
-            Free accounts are limited to 5 invoice conversions per month. Paid plans
+            Free accounts are limited to 10 documents per month. Paid plans
             offer higher limits as described on our pricing page. Usage resets at the
             beginning of each billing period. We reserve the right to suspend accounts
             that exceed their usage limits or abuse the Service.
@@ -62,7 +63,7 @@ export default function TermsPage() {
           <p className="text-muted-foreground">
             Paid plans are billed monthly through Stripe. Payments are processed
             securely by Stripe. We do not store payment information. Refunds are
-            handled on a case-by-case basis. Contact support@invoiceextract.com for
+            handled on a case-by-case basis. Contact support@docufin.com for
             billing inquiries.
           </p>
         </section>
@@ -70,13 +71,13 @@ export default function TermsPage() {
         <section>
           <h2 className="text-xl font-semibold mb-3">6. Data Processing</h2>
           <p className="text-muted-foreground">
-            InvoiceExtract processes invoice PDFs to extract data and generate Excel
+            DocuFin processes financial documents to extract data and generate Excel
             files. We implement a zero-retention policy:
           </p>
           <ul className="list-disc pl-6 mt-2 space-y-2 text-muted-foreground">
-            <li>Uploaded PDFs are deleted immediately after processing</li>
+            <li>Uploaded documents are deleted immediately after processing</li>
             <li>Extracted data is deleted after Excel download</li>
-            <li>No invoice data is permanently stored</li>
+            <li>No document data is permanently stored</li>
             <li>We do not train AI models on your data</li>
           </ul>
         </section>
@@ -84,8 +85,8 @@ export default function TermsPage() {
         <section>
           <h2 className="text-xl font-semibold mb-3">7. Intellectual Property</h2>
           <p className="text-muted-foreground">
-            You retain all rights to your invoice data and the generated Excel files.
-            InvoiceExtract retains all rights to the Service software, design, and
+            You retain all rights to your document data and the generated Excel files.
+            DocuFin retains all rights to the Service software, design, and
             branding.
           </p>
         </section>
@@ -93,10 +94,10 @@ export default function TermsPage() {
         <section>
           <h2 className="text-xl font-semibold mb-3">8. Limitation of Liability</h2>
           <p className="text-muted-foreground">
-            InvoiceExtract is provided "as is" without warranty of any kind. We are
+            DocuFin is provided "as is" without warranty of any kind. We are
             not liable for any damages arising from the use of the Service, including
             but not limited to data loss, business interruption, or financial loss.
-            The extraction accuracy depends on the quality of the uploaded PDF and may
+            The extraction accuracy depends on the quality of the uploaded document and may
             not be 100% accurate.
           </p>
         </section>
@@ -122,7 +123,7 @@ export default function TermsPage() {
         <section>
           <h2 className="text-xl font-semibold mb-3">11. Contact</h2>
           <p className="text-muted-foreground">
-            For questions about these terms, contact legal@invoiceextract.com.
+            For questions about these terms, contact legal@docufin.com.
           </p>
         </section>
 

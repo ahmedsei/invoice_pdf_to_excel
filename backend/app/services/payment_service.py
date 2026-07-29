@@ -1,7 +1,8 @@
 """
 Payment Service
 
-Handles Stripe payment integration including:
+Handles Stripe payment integration for DocuFin — Financial Document Processing Platform.
+Includes:
 - Checkout session creation
 - Webhook event processing
 - Subscription status management
@@ -28,6 +29,7 @@ logger = logging.getLogger(__name__)
 STRIPE_PRICE_TO_PLAN: dict[str, str] = {
     # "price_starter": "starter",
     # "price_professional": "professional",
+    # "price_business": "business",
     # "price_enterprise": "enterprise",
 }
 
@@ -106,7 +108,8 @@ class PaymentService:
                 },
             )
 
-            return session.url, session.id
+            checkout_url = session.url or ""
+            return checkout_url, session.id
 
         except stripe.StripeError as e:
             logger.error(
@@ -243,7 +246,7 @@ class PaymentService:
         )
         sub = result.scalar_one_or_none()
 
-        if sub:
+        if sub and status:
             sub.status = status
             if subscription.get("current_period_start"):
                 sub.start_date = datetime.fromtimestamp(

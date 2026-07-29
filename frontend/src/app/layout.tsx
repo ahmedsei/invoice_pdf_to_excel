@@ -15,9 +15,19 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "InvoiceExtract — PDF to Excel Converter",
+  title: "DocuFin — Financial Document Processing Platform",
   description:
-    "Convert invoice PDFs into structured Excel files instantly. Privacy-first, no data retention, pay-as-you-go.",
+    "Extract structured data from invoices, receipts, bank statements, and more. Privacy-first financial document processing for bookkeepers, accountants, and finance teams.",
+  keywords: [
+    "invoice processing",
+    "financial documents",
+    "PDF to Excel",
+    "bookkeeping",
+    "accounting",
+    "receipt scanner",
+    "bank statement parser",
+    "document extraction",
+  ],
 };
 
 export default function RootLayout({
@@ -30,7 +40,7 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
+      <body className="min-h-full flex flex-col" suppressHydrationWarning>
         <Navbar />
         <main className="flex-1">{children}</main>
         <Footer />

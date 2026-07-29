@@ -2,7 +2,8 @@
 User Service
 
 Handles user management, usage tracking, and quota enforcement.
-All invoice content is ephemeral — only metadata is stored.
+Part of DocuFin — Financial Document Processing Platform.
+All document content is ephemeral — only metadata is stored.
 """
 
 import logging
@@ -20,13 +21,14 @@ logger = logging.getLogger(__name__)
 
 # Free plan configuration
 FREE_PLAN_NAME = "free"
-FREE_PLAN_LIMIT = 5  # conversions per month
+FREE_PLAN_LIMIT = 10  # documents per month
 
 # Plan limits mapping
 PLAN_LIMITS: dict[str, int] = {
-    "free": 5,
-    "starter": 50,
-    "professional": 150,
+    "free": 10,
+    "starter": 100,
+    "professional": 500,
+    "business": 2000,
     "enterprise": 999999,  # effectively unlimited
 }
 

@@ -1,7 +1,11 @@
 """
 Extract Endpoint
 
-POST /api/v1/extract — Upload a PDF invoice and extract structured data.
+POST /api/v1/extract — Upload a financial document (PDF) and extract structured data.
+
+Part of DocuFin — Financial Document Processing Platform.
+Currently supports invoices, with receipts, bank statements, purchase orders,
+tax documents, and payroll coming soon.
 """
 
 import time
@@ -43,7 +47,7 @@ _job_store: dict[str, dict] = {}
 @router.post("/extract", response_model=ExtractResponse)
 async def extract_invoice(
     file: UploadFile = File(..., description="PDF invoice file to process"),
-    email: str = Form(..., description="User email for identification and usage tracking"),
+    email: str = Form(None, description="User email for identification and usage tracking (optional for extraction, required for download)"),
     db: AsyncSession = Depends(get_db),
 ):
     """
@@ -54,7 +58,7 @@ async def extract_invoice(
 
     Args:
         file: The PDF file to process (max 20MB).
-        email: User email for identification and quota tracking.
+        email: User email for identification and quota tracking (optional).
         db: Database session (injected).
 
     Returns:
@@ -62,21 +66,23 @@ async def extract_invoice(
 
     Raises:
         FileValidationError: If the file is not a valid PDF or exceeds size limits.
-        RateLimitError: If the user has exceeded their conversion quota.
         ExtractionError: If PDF processing or data extraction fails.
     """
     start_time = time.time()
 
     # ------------------------------------------------------------------
-    # 1. Identify user and check quota
+    # 1. Identify user and check quota (if email provided)
     # ------------------------------------------------------------------
-    user = await user_service.get_or_create_user(db, email)
+    user_id = None
+    if email:
+        user = await user_service.get_or_create_user(db, email)
+        user_id = user.id
 
-    if not await user_service.check_quota(db, user.id):
-        raise RateLimitError(
-            message="You have exceeded your monthly conversion limit. "
-            "Please upgrade your plan to continue."
-        )
+        if not await user_service.check_quota(db, user.id):
+            raise RateLimitError(
+                message="You have exceeded your monthly conversion limit. "
+                "Please upgrade your plan to continue."
+            )
 
     # ------------------------------------------------------------------
     # 2. Validate the uploaded file
@@ -103,7 +109,7 @@ async def extract_invoice(
         is_scanned = pdf_service.is_scanned_pdf(text, page_count)
 
         if is_scanned:
-            logger.info("Processing scanned PDF via OCR", extra={"user_id": user.id})
+            logger.info("Processing scanned PDF via OCR", extra={"user_id": user_id})
             # Render pages as images and run OCR
             image_bytes_list: list[bytes] = []
             for page_num in range(page_count):
@@ -134,14 +140,16 @@ async def extract_invoice(
         "data": invoice,
         "excel_bytes": excel_bytes,
         "downloaded": False,
-        "user_id": user.id,
+        "user_id": user_id,
+        "email": email,
         "filename": file.filename or "invoice",
     }
 
     # ------------------------------------------------------------------
-    # 7. Track usage
+    # 7. Track usage (if email provided)
     # ------------------------------------------------------------------
-    await user_service.increment_usage(db, user.id)
+    if email and user_id:
+        await user_service.increment_usage(db, user_id)
 
     # ------------------------------------------------------------------
     # 8. Build response
@@ -151,7 +159,7 @@ async def extract_invoice(
     logger.info(
         "Invoice processed successfully",
         extra={
-            "user_id": user.id,
+            "user_id": user_id,
             "job_id": job_id,
             "processing_time_ms": processing_time,
             "is_scanned": is_scanned,
