@@ -10,7 +10,7 @@ import logging
 from datetime import datetime, timezone
 
 from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.models.feature_request import FeatureRequest
 from app.utils.exceptions import AppException
@@ -21,9 +21,9 @@ logger = logging.getLogger(__name__)
 class FeatureRequestService:
     """Service for managing feature notification requests."""
 
-    async def create_request(
+    def create_request(
         self,
-        db: AsyncSession,
+        db: Session,
         email: str,
         feature_key: str,
         feature_name: str,
@@ -44,7 +44,7 @@ class FeatureRequestService:
             The FeatureRequest (new or existing).
         """
         # Check if this email already requested this feature
-        result = await db.execute(
+        result = db.execute(
             select(FeatureRequest).where(
                 FeatureRequest.email == email,
                 FeatureRequest.feature_key == feature_key,
@@ -66,7 +66,7 @@ class FeatureRequestService:
             feature_name=feature_name,
         )
         db.add(request)
-        await db.flush()
+        db.flush()
 
         logger.info(
             "Feature notification request created",
@@ -79,9 +79,9 @@ class FeatureRequestService:
 
         return request
 
-    async def get_request_counts(
+    def get_request_counts(
         self,
-        db: AsyncSession,
+        db: Session,
     ) -> list[dict]:
         """
         Get the count of notification requests for each feature.
@@ -94,7 +94,7 @@ class FeatureRequestService:
         Returns:
             List of dicts with feature_key, feature_name, and request_count.
         """
-        result = await db.execute(
+        result = db.execute(
             select(
                 FeatureRequest.feature_key,
                 FeatureRequest.feature_name,
@@ -114,9 +114,9 @@ class FeatureRequestService:
             for row in rows
         ]
 
-    async def get_request_count_for_feature(
+    def get_request_count_for_feature(
         self,
-        db: AsyncSession,
+        db: Session,
         feature_key: str,
     ) -> int:
         """
@@ -129,7 +129,7 @@ class FeatureRequestService:
         Returns:
             The count of requests.
         """
-        result = await db.execute(
+        result = db.execute(
             select(func.count(FeatureRequest.id)).where(
                 FeatureRequest.feature_key == feature_key
             )

@@ -1,4 +1,4 @@
-# DocuFin — Financial Document Processing Platform
+# Finance DataLink — Financial Document Processing Platform
 
 A privacy-first financial document processing platform for bookkeepers, accountants, and finance teams.
 Extract structured data from invoices, receipts, bank statements, purchase orders, tax documents, and payroll documents — all as PDF or scanned documents.

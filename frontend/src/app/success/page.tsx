@@ -34,7 +34,7 @@ export default function SuccessPage() {
         </CardHeader>
         <CardContent>
           <p className="text-muted-foreground mb-6">
-            Thank you for subscribing to InvoiceExtract. Your plan has been
+            Thank you for subscribing to Finance DataLink. Your plan has been
             activated and you can now enjoy increased conversion limits.
           </p>
 

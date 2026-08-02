@@ -8,7 +8,7 @@ User Endpoints
 import logging
 
 from fastapi import APIRouter, Depends
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.database.session import get_db
 from app.schemas.user import CreateUserRequest, UsageStatsResponse, UserResponse
@@ -23,9 +23,9 @@ user_service = UserService()
 
 
 @router.post("/users", response_model=UserResponse)
-async def create_user(
+def create_user(
     request: CreateUserRequest,
-    db: AsyncSession = Depends(get_db),
+    db: Session = Depends(get_db),
 ):
     """
     Create a new user or return an existing one identified by email.
@@ -40,7 +40,7 @@ async def create_user(
     Returns:
         UserResponse with user details.
     """
-    user = await user_service.get_or_create_user(db, request.email)
+    user = user_service.get_or_create_user(db, request.email)
 
     logger.info("User identified", extra={"user_id": user.id, "email": user.email})
 
@@ -53,9 +53,9 @@ async def create_user(
 
 
 @router.get("/users/{user_id}/usage", response_model=UsageStatsResponse)
-async def get_user_usage(
+def get_user_usage(
     user_id: str,
-    db: AsyncSession = Depends(get_db),
+    db: Session = Depends(get_db),
 ):
     """
     Get usage statistics for a user.
@@ -72,11 +72,11 @@ async def get_user_usage(
     Raises:
         NotFoundError: If the user is not found.
     """
-    user = await user_service.get_user_by_id(db, user_id)
-    total, limit, period_start, period_end = await user_service.get_current_usage(
+    user = user_service.get_user_by_id(db, user_id)
+    total, limit, period_start, period_end = user_service.get_current_usage(
         db, user_id
     )
-    plan_name = await user_service.get_user_plan_name(db, user_id)
+    plan_name = user_service.get_user_plan_name(db, user_id)
 
     remaining = max(0, limit - total)
 

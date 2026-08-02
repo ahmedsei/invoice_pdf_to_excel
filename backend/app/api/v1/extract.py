@@ -3,30 +3,34 @@ Extract Endpoint
 
 POST /api/v1/extract — Upload a financial document (PDF) and extract structured data.
 
-Part of DocuFin — Financial Document Processing Platform.
+Part of Finance DataLink — Financial Document Processing Platform.
 Currently supports invoices, with receipts, bank statements, purchase orders,
 tax documents, and payroll coming soon.
 """
 
 import time
+import uuid
 import logging
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, Depends, File, Form, Header, UploadFile
+from sqlalchemy.orm import Session
 
 from app.database.session import get_db
 from app.schemas.extract import ExtractResponse, ExtractedDataSchema, LineItemSchema
+from app.services import auth_service
 from app.services.extraction_service import ExtractionService
 from app.services.excel_service import ExcelService
 from app.services.ocr_service import OCRService
 from app.services.pdf_service import PDFService, PDFValidationError, PDFProcessingError
 from app.services.user_service import UserService
 from app.utils.exceptions import (
+    AppException,
     ExtractionError,
     FileTooLargeError,
     FileValidationError,
     RateLimitError,
 )
+
 
 logger = logging.getLogger(__name__)
 
@@ -45,49 +49,63 @@ _job_store: dict[str, dict] = {}
 
 
 @router.post("/extract", response_model=ExtractResponse)
-async def extract_invoice(
+def extract_invoice(
     file: UploadFile = File(..., description="PDF invoice file to process"),
-    email: str = Form(None, description="User email for identification and usage tracking (optional for extraction, required for download)"),
-    db: AsyncSession = Depends(get_db),
+    authorization: str = Header(default="", description="Bearer session token (required)"),
+    db: Session = Depends(get_db),
 ):
     """
     Upload a PDF invoice and extract structured data.
+
+    Requires authentication. The user must be signed in (with a valid session
+    token) before they can upload a document.
 
     The uploaded file is processed entirely in memory.
     No invoice content is permanently stored — only metadata (user email, job ID, timestamp).
 
     Args:
         file: The PDF file to process (max 20MB).
-        email: User email for identification and quota tracking (optional).
+        authorization: Bearer session token from the authenticated user.
         db: Database session (injected).
 
     Returns:
         ExtractResponse with extracted invoice data and a job ID.
 
     Raises:
+        AppException (401): If the user is not authenticated.
         FileValidationError: If the file is not a valid PDF or exceeds size limits.
         ExtractionError: If PDF processing or data extraction fails.
     """
     start_time = time.time()
 
     # ------------------------------------------------------------------
-    # 1. Identify user and check quota (if email provided)
+    # 1. Require authentication before allowing upload
     # ------------------------------------------------------------------
-    user_id = None
-    if email:
-        user = await user_service.get_or_create_user(db, email)
-        user_id = user.id
+    token = authorization.replace("Bearer ", "") if authorization else ""
+    user = auth_service.get_user_from_token(db, token) if token else None
+    if not user:
+        raise AppException(
+            status_code=401,
+            code="UNAUTHORIZED",
+            message="You must be signed in to upload a document. Please sign in and try again.",
+        )
 
-        if not await user_service.check_quota(db, user.id):
-            raise RateLimitError(
-                message="You have exceeded your monthly conversion limit. "
-                "Please upgrade your plan to continue."
-            )
+    user_id = user.id
+    email = user.email
+
+    # Check the user's quota
+    if not user_service.check_quota(db, user.id):
+        raise RateLimitError(
+            message="You have exceeded your monthly conversion limit. "
+            "Please upgrade your plan to continue."
+        )
+
 
     # ------------------------------------------------------------------
     # 2. Validate the uploaded file
     # ------------------------------------------------------------------
-    file_content = await file.read()
+    import asyncio
+    file_content = asyncio.run(file.read())
     file_size = len(file_content)
 
     try:
@@ -134,7 +152,6 @@ async def extract_invoice(
     # ------------------------------------------------------------------
     # 6. Store job result (ephemeral — in memory only)
     # ------------------------------------------------------------------
-    import uuid
     job_id = str(uuid.uuid4())
     _job_store[job_id] = {
         "data": invoice,
@@ -149,7 +166,7 @@ async def extract_invoice(
     # 7. Track usage (if email provided)
     # ------------------------------------------------------------------
     if email and user_id:
-        await user_service.increment_usage(db, user_id)
+        user_service.increment_usage(db, user_id)
 
     # ------------------------------------------------------------------
     # 8. Build response

@@ -2,7 +2,7 @@
 
 ## Invoice PDF → Excel Extractor SaaS
 
-**Version:** 1.0 (MVP)
+**Version:** 1.0.0 (MVP)
 
 ---
 
@@ -550,8 +550,9 @@ The following features are explicitly out of scope for Version 1.0 but planned f
 * Batch invoice processing
 * AI-powered template learning
 * Public REST API
-* Accounting software integrations (QuickBooks, Xero, Zoho Books)
+* Additional accounting software integrations
 * Team workspaces and role management
+
 * Multi-language invoice support
 * Mobile applications
 * Analytics dashboard

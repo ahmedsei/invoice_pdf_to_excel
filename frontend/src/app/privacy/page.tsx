@@ -18,7 +18,7 @@ export default function PrivacyPage() {
         <section>
           <h2 className="text-xl font-semibold mb-3">1. Zero Retention Policy</h2>
           <p className="text-muted-foreground">
-            InvoiceExtract is designed with privacy as a core principle. We operate a
+            Finance DataLink is designed with privacy as a core principle. We operate a
             strict zero-retention policy:
           </p>
           <ul className="list-disc pl-6 mt-2 space-y-2 text-muted-foreground">
@@ -132,7 +132,7 @@ export default function PrivacyPage() {
             <li>Withdraw consent at any time</li>
           </ul>
           <p className="text-muted-foreground mt-2">
-            To exercise these rights, contact us at privacy@invoiceextract.com.
+            To exercise these rights, contact us at privacy@financedatalink.com.
           </p>
         </section>
 
@@ -140,7 +140,7 @@ export default function PrivacyPage() {
           <h2 className="text-xl font-semibold mb-3">8. Contact</h2>
           <p className="text-muted-foreground">
             If you have questions about this privacy policy, please contact us at
-            privacy@invoiceextract.com.
+            privacy@financedatalink.com.
           </p>
         </section>
 

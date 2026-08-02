@@ -87,3 +87,33 @@ class ExportResponse(BaseModel):
         ..., description="URL to download the generated Excel file"
     )
     filename: str = Field(..., description="Suggested filename for the download")
+
+
+class WorkbookAppendRequest(BaseModel):
+    """
+    Request to append extracted invoice data to an existing Excel workbook.
+
+    The workbook file itself is uploaded as multipart form data alongside
+    this JSON body. The job_id references the extraction job whose data
+    should be appended.
+    """
+
+    job_id: str = Field(..., description="Job ID from a successful extraction")
+    sheet_name: str | None = Field(
+        None,
+        description="Optional worksheet name to append to. Defaults to the active sheet.",
+    )
+
+
+class WorkbookAppendResponse(BaseModel):
+    """Response after appending invoice data to a workbook."""
+
+    success: bool = Field(True, description="Whether the append succeeded")
+    download_url: str = Field(
+        ..., description="URL to download the updated workbook"
+    )
+    filename: str = Field(..., description="Suggested filename for the download")
+    sheet_name: str = Field(..., description="Worksheet the row was appended to")
+    row_number: int = Field(..., description="Row number the invoice was appended to")
+
+

@@ -3,54 +3,75 @@
 import { useState, useEffect } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
-import { createUser, getUserUsage, UsageStats } from "@/lib/api";
+import SignInModal from "@/components/SignInModal";
+import {
+  getCurrentUser,
+  getUserUsage,
+  isAuthenticated,
+  CurrentUser,
+  UsageStats,
+} from "@/lib/api";
 import {
   FileText,
   TrendingUp,
   Calendar,
   ArrowRight,
   Loader2,
+  LogOut,
 } from "lucide-react";
 import Link from "next/link";
+import { logout } from "@/lib/api";
 
 export default function DashboardPage() {
-  const [email, setEmail] = useState("");
-  const [userId, setUserId] = useState("");
+  const [user, setUser] = useState<CurrentUser | null>(null);
   const [usage, setUsage] = useState<UsageStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [showSignIn, setShowSignIn] = useState(false);
 
   useEffect(() => {
-    const storedEmail = sessionStorage.getItem("user_email");
-    if (storedEmail) {
-      setEmail(storedEmail);
-      loadDashboard(storedEmail);
-    } else {
+    // A user must be signed in to access the dashboard.
+    if (!isAuthenticated()) {
       setLoading(false);
+      setShowSignIn(true);
+      return;
     }
+    loadDashboard();
   }, []);
 
-  const loadDashboard = async (userEmail: string) => {
+  const loadDashboard = async () => {
     setLoading(true);
+    setError("");
     try {
-      const user = await createUser(userEmail);
-      setUserId(user.user_id);
-      const stats = await getUserUsage(user.user_id);
+      const currentUser = await getCurrentUser();
+      setUser(currentUser);
+      const stats = await getUserUsage(currentUser.id);
       setUsage(stats);
     } catch (err) {
-      setError("Failed to load dashboard data.");
+      setError("Failed to load dashboard data. Please try again.");
     } finally {
       setLoading(false);
     }
   };
 
-  const handleEmailSubmit = async () => {
-    if (!email) return;
-    sessionStorage.setItem("user_email", email);
-    loadDashboard(email);
+  const handleSignInSuccess = () => {
+    setShowSignIn(false);
+    loadDashboard();
   };
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch {
+      // Even if the server is unreachable, clear the local session so the
+      // user is signed out on the client.
+    }
+    setUser(null);
+    setUsage(null);
+    setShowSignIn(true);
+  };
+
 
   if (loading) {
     return (
@@ -60,43 +81,48 @@ export default function DashboardPage() {
     );
   }
 
-  if (!email) {
+  if (!user) {
     return (
       <div className="container mx-auto px-4 py-12 max-w-md">
         <Card>
           <CardHeader>
-            <CardTitle>Enter your email</CardTitle>
+            <CardTitle>Sign in required</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-sm text-muted-foreground mb-4">
-              Enter your email to view your dashboard and usage stats.
+              You need to be signed in to view your dashboard and usage stats.
             </p>
-            <div className="flex gap-3">
-              <input
-                type="email"
-                placeholder="your@email.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                onKeyDown={(e) => e.key === "Enter" && handleEmailSubmit()}
-              />
-              <Button onClick={handleEmailSubmit}>View</Button>
-            </div>
+            <Button onClick={() => setShowSignIn(true)} className="w-full">
+              Sign in
+            </Button>
           </CardContent>
         </Card>
+
+        <SignInModal
+          open={showSignIn}
+          onClose={() => setShowSignIn(false)}
+          onSuccess={handleSignInSuccess}
+        />
       </div>
     );
   }
 
   const usagePercent = usage
-    ? Math.min((usage.invoice_count / usage.quota_limit) * 100, 100)
+    ? Math.min((usage.total_conversions / usage.limit) * 100, 100)
     : 0;
+
 
   return (
     <div className="container mx-auto px-4 py-12 max-w-4xl">
-      <h1 className="text-3xl font-bold mb-2">Dashboard</h1>
+      <div className="flex items-center justify-between mb-2">
+        <h1 className="text-3xl font-bold">Dashboard</h1>
+        <Button variant="outline" size="sm" onClick={handleLogout}>
+          <LogOut className="mr-2 h-4 w-4" />
+          Sign out
+        </Button>
+      </div>
       <p className="text-muted-foreground mb-8">
-        Welcome back, {email}
+        Welcome back, {user.email}
       </p>
 
       {error && (
@@ -116,11 +142,12 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             <p className="text-3xl font-bold">
-              {usage?.invoice_count ?? 0}
+              {usage?.total_conversions ?? 0}
               <span className="text-lg font-normal text-muted-foreground">
-                /{usage?.quota_limit ?? 5}
+                /{usage?.limit ?? 10}
               </span>
             </p>
+
             <Progress value={usagePercent} className="h-2 mt-3" />
             <p className="text-xs text-muted-foreground mt-2">
               {usage?.remaining ?? 0} conversions remaining
@@ -137,10 +164,13 @@ export default function DashboardPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="text-3xl font-bold">Free</p>
-            <p className="text-xs text-muted-foreground mt-2">
-              {usage?.quota_limit ?? 5} conversions/month
+            <p className="text-3xl font-bold capitalize">
+              {user.subscription_plan || "Free"}
             </p>
+            <p className="text-xs text-muted-foreground mt-2">
+              {usage?.limit ?? 5} conversions/month
+            </p>
+
             <Link href="/pricing">
               <Button variant="link" className="p-0 h-auto text-xs mt-2">
                 Upgrade plan <ArrowRight className="ml-1 h-3 w-3" />
@@ -194,6 +224,12 @@ export default function DashboardPage() {
           </Link>
         </CardContent>
       </Card>
+
+      <SignInModal
+        open={showSignIn}
+        onClose={() => setShowSignIn(false)}
+        onSuccess={handleSignInSuccess}
+      />
     </div>
   );
 }

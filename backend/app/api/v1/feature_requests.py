@@ -6,9 +6,10 @@ Feature Request Endpoints
 """
 
 import logging
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.database.session import get_db
 from app.schemas.feature_request import (
@@ -30,9 +31,9 @@ feature_request_service = FeatureRequestService()
     response_model=FeatureRequestResponse,
     status_code=201,
 )
-async def create_feature_request(
+def create_feature_request(
     request: CreateFeatureRequest,
-    db: AsyncSession = Depends(get_db),
+    db: Session = Depends(get_db),
 ):
     """
     Submit a "Notify Me" request for an upcoming feature.
@@ -51,7 +52,7 @@ async def create_feature_request(
     Returns:
         FeatureRequestResponse with a confirmation message.
     """
-    feature_request = await feature_request_service.create_request(
+    feature_request = feature_request_service.create_request(
         db=db,
         email=request.email,
         feature_key=request.feature_key,
@@ -59,9 +60,6 @@ async def create_feature_request(
     )
 
     # Check if it was already requested
-    is_new = feature_request.created_at.replace(tzinfo=None) == feature_request.created_at.replace(tzinfo=None)
-    # Simple heuristic: if created_at is very recent, it's new
-    from datetime import datetime, timezone
     now = datetime.now(timezone.utc)
     is_recent = (now - feature_request.created_at).total_seconds() < 5
 
@@ -84,8 +82,8 @@ async def create_feature_request(
     "/feature-requests/counts",
     response_model=list[FeatureRequestCount],
 )
-async def get_feature_request_counts(
-    db: AsyncSession = Depends(get_db),
+def get_feature_request_counts(
+    db: Session = Depends(get_db),
 ):
     """
     Get the count of notification requests for each feature.
@@ -99,7 +97,7 @@ async def get_feature_request_counts(
     Returns:
         List of FeatureRequestCount sorted by request_count descending.
     """
-    counts = await feature_request_service.get_request_counts(db)
+    counts = feature_request_service.get_request_counts(db)
     return [
         FeatureRequestCount(
             feature_key=item["feature_key"],

@@ -34,7 +34,19 @@ from app.models import (  # noqa: E402, F401
     Payment,
     Download,
     UsageRecord,
+    FeatureRequest,
+    Company,
+    Role,
+    CompanyMember,
+    Plan,
+    CreditTransaction,
+    Extraction,
+    ConnectedAccount,
+    Destination,
+    LoginHistory,
+    Session,
 )
+
 
 target_metadata = Base.metadata
 

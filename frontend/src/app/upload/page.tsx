@@ -5,11 +5,15 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import FileUpload from "@/components/FileUpload";
 import ExtractionPreview from "@/components/ExtractionPreview";
-import DownloadButton from "@/components/DownloadButton";
-import { extractInvoice, ExtractedData } from "@/lib/api";
-import { ArrowLeft, Loader2, FileText, Sparkles, ChevronDown, Bell } from "lucide-react";
+import AppendToWorkbook from "@/components/AppendToWorkbook";
+import SignInModal from "@/components/SignInModal";
+import { extractInvoice, ExtractedData, isAuthenticated } from "@/lib/api";
+
+import { ArrowLeft, FileText, Sparkles } from "lucide-react";
 import Link from "next/link";
 import NotifyMeButton from "@/components/NotifyMeButton";
+
+
 
 const documentTypes = [
   { id: "invoice", label: "Invoice", icon: "📄", active: true },
@@ -21,7 +25,6 @@ const documentTypes = [
 ];
 
 export default function UploadPage() {
-  const [file, setFile] = useState<File | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [extractedData, setExtractedData] = useState<ExtractedData | null>(null);
@@ -29,11 +32,24 @@ export default function UploadPage() {
   const [error, setError] = useState<string>("");
   const [step, setStep] = useState<"upload" | "processing" | "result">("upload");
   const [selectedDocType, setSelectedDocType] = useState("invoice");
-  const [docTypeOpen, setDocTypeOpen] = useState(false);
+  const [showSignIn, setShowSignIn] = useState(false);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
 
+
+  // A user must be signed in before they can upload a document.
   const handleFileSelected = async (selectedFile: File) => {
-    setFile(selectedFile);
+    if (!isAuthenticated()) {
+      // Store the file and prompt the user to sign in first.
+      setPendingFile(selectedFile);
+      setShowSignIn(true);
+      return;
+    }
+    await processFile(selectedFile);
+  };
+
+  const processFile = async (selectedFile: File) => {
     setError("");
+
     setExtractedData(null);
     setJobId("");
     setStep("processing");
@@ -46,8 +62,9 @@ export default function UploadPage() {
         setProgress((prev) => Math.min(prev + 15, 90));
       }, 1000);
 
-      // Extract without email - email will be required at download time
+      // The auth token is attached automatically by the API client.
       const result = await extractInvoice(selectedFile);
+
       clearInterval(progressInterval);
       setProgress(100);
       setExtractedData(result.data);
@@ -64,9 +81,19 @@ export default function UploadPage() {
     }
   };
 
-  const activeDocType = documentTypes.find((d) => d.id === selectedDocType);
+  const handleSignInSuccess = () => {
+    setShowSignIn(false);
+    // If the user selected a file before signing in, process it now.
+    if (pendingFile) {
+      const f = pendingFile;
+      setPendingFile(null);
+      processFile(f);
+    }
+  };
+
 
   return (
+
     <div className="container mx-auto px-4 py-12 max-w-3xl">
       {/* Back link */}
       <Link
@@ -205,24 +232,25 @@ export default function UploadPage() {
             </CardContent>
           </Card>
 
-          {/* Download Section */}
+          {/* Save Section */}
           <Card className="border-primary/10">
             <CardContent className="pt-6">
-              <DownloadButton jobId={jobId} />
+              <AppendToWorkbook jobId={jobId} />
             </CardContent>
           </Card>
+
 
           {/* Process Another */}
           <div className="text-center pt-2">
             <Button
               variant="outline"
               onClick={() => {
-                setFile(null);
                 setExtractedData(null);
                 setJobId("");
                 setError("");
                 setStep("upload");
               }}
+
               className="border-2"
             >
               Process Another Document
@@ -230,6 +258,18 @@ export default function UploadPage() {
           </div>
         </div>
       )}
+
+      {/* Sign-in modal — shown when a user tries to upload without being signed in */}
+      <SignInModal
+        open={showSignIn}
+        onClose={() => {
+          setShowSignIn(false);
+          setPendingFile(null);
+        }}
+        onSuccess={handleSignInSuccess}
+      />
     </div>
   );
 }
+
+

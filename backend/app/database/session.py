@@ -2,18 +2,15 @@
 Database Session Management
 
 Provides:
-- Async SQLAlchemy engine and session factory
+- Synchronous SQLAlchemy engine and session factory (avoids greenlet dependency)
 - Dependency injection for FastAPI route handlers
 - Session lifecycle management
 """
 
-from collections.abc import AsyncGenerator
+from collections.abc import Generator
 
-from sqlalchemy.ext.asyncio import (
-    AsyncSession,
-    async_sessionmaker,
-    create_async_engine,
-)
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import settings
 
@@ -24,13 +21,7 @@ from app.config import settings
 _database_url = settings.DATABASE_URL
 
 if _database_url:
-    # Convert sync URL schemes to async variants
-    if _database_url.startswith("postgresql://"):
-        _database_url = _database_url.replace("postgresql://", "postgresql+asyncpg://", 1)
-    elif _database_url.startswith("sqlite:///"):
-        _database_url = _database_url.replace("sqlite:///", "sqlite+aiosqlite:///", 1)
-
-    engine = create_async_engine(
+    engine = create_engine(
         _database_url,
         pool_size=settings.DATABASE_POOL_SIZE,
         max_overflow=settings.DATABASE_MAX_OVERFLOW,
@@ -39,9 +30,9 @@ if _database_url:
 else:
     engine = None  # No database configured — run without persistence
 
-async_session_factory = async_sessionmaker(
+SessionFactory = sessionmaker(
     bind=engine,
-    class_=AsyncSession,
+    class_=Session,
     expire_on_commit=False,
 )
 
@@ -51,12 +42,12 @@ async_session_factory = async_sessionmaker(
 # ---------------------------------------------------------------------------
 
 
-async def get_db() -> AsyncGenerator[AsyncSession, None]:
+def get_db() -> Generator[Session, None, None]:
     """
     FastAPI dependency that provides a database session.
 
     Usage in route handlers:
-        async def my_endpoint(db: AsyncSession = Depends(get_db)):
+        def my_endpoint(db: Session = Depends(get_db)):
             ...
 
     The session is automatically closed when the request finishes.
@@ -67,12 +58,12 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
             "Set DATABASE_URL in your .env file to use database features."
         )
 
-    async with async_session_factory() as session:
+    with SessionFactory() as session:
         try:
             yield session
-            await session.commit()
+            session.commit()
         except Exception:
-            await session.rollback()
+            session.rollback()
             raise
         finally:
-            await session.close()
+            session.close()

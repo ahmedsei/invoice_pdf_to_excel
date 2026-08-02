@@ -58,7 +58,7 @@ http://localhost:8000/api/v1
 Production:
 
 ```
-https://api.invoiceextractor.com/api/v1
+https://api.financedatalink.com/api/v1
 ```
 
 ---
@@ -514,11 +514,13 @@ Batch Processing
 POST /api/v1/batch/extract
 ```
 
-Accounting Integration
+Cloud Destinations
 
 ```
-POST /api/v1/integrations/quickbooks
+POST /api/v1/cloud-destinations/connect
+POST /api/v1/cloud-destinations/append
 ```
+
 
 Developer API
 

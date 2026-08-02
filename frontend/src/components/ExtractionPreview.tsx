@@ -9,12 +9,20 @@ interface ExtractionPreviewProps {
 }
 
 export default function ExtractionPreview({ data }: ExtractionPreviewProps) {
+  // Compute an overall confidence from the per-field confidence scores.
+  const scores = Object.values(data.confidence_scores || {});
+  const overallConfidence =
+    scores.length > 0
+      ? scores.reduce((a, b) => a + b, 0) / scores.length
+      : 0;
+
   const confidenceColor =
-    data.confidence >= 0.8
+    overallConfidence >= 0.8
       ? "bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300 border-green-200 dark:border-green-800"
-      : data.confidence >= 0.5
+      : overallConfidence >= 0.5
       ? "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300 border-yellow-200 dark:border-yellow-800"
       : "bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300 border-red-200 dark:border-red-800";
+
 
   return (
     <div className="space-y-6">
@@ -23,8 +31,9 @@ export default function ExtractionPreview({ data }: ExtractionPreviewProps) {
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium">Confidence:</span>
           <Badge className={`${confidenceColor} border`}>
-            {(data.confidence * 100).toFixed(0)}%
+            {(overallConfidence * 100).toFixed(0)}%
           </Badge>
+
         </div>
         {data.missing_fields.length > 0 && (
           <div className="flex items-center gap-2">
@@ -101,12 +110,14 @@ export default function ExtractionPreview({ data }: ExtractionPreviewProps) {
                 {data.line_items.map((item, index) => (
                   <tr key={index} className="border-t hover:bg-muted/30 transition-colors">
                     <td className="p-3 font-medium">{item.description}</td>
-                    <td className="p-3 text-right">{item.quantity}</td>
+                    <td className="p-3 text-right">
+                      {item.quantity != null ? item.quantity : "—"}
+                    </td>
                     <td className="p-3 text-right text-muted-foreground">
-                      ${item.unit_price.toFixed(2)}
+                      {item.unit_price != null ? `$${item.unit_price.toFixed(2)}` : "—"}
                     </td>
                     <td className="p-3 text-right font-semibold">
-                      ${item.total.toFixed(2)}
+                      {item.total != null ? `$${item.total.toFixed(2)}` : "—"}
                     </td>
                   </tr>
                 ))}
@@ -127,24 +138,25 @@ export default function ExtractionPreview({ data }: ExtractionPreviewProps) {
       {/* Totals */}
       <div className="flex justify-end">
         <div className="w-72 space-y-2 bg-muted/30 rounded-xl p-4 border">
-          {data.subtotal !== undefined && (
+          {data.subtotal != null && (
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Subtotal</span>
               <span>${data.subtotal.toFixed(2)}</span>
             </div>
           )}
-          {data.tax !== undefined && (
+          {data.tax_amount != null && (
             <div className="flex justify-between text-sm">
               <span className="text-muted-foreground">Tax</span>
-              <span>${data.tax.toFixed(2)}</span>
+              <span>${data.tax_amount.toFixed(2)}</span>
             </div>
           )}
-          {data.total !== undefined && (
+          {data.total_amount != null && (
             <div className="flex justify-between font-bold text-lg border-t pt-2 mt-2">
               <span className="gradient-text">Total</span>
-              <span className="gradient-text">${data.total.toFixed(2)}</span>
+              <span className="gradient-text">${data.total_amount.toFixed(2)}</span>
             </div>
           )}
+
         </div>
       </div>
     </div>

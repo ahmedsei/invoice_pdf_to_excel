@@ -217,7 +217,7 @@ export default function Home() {
           <div className="text-center mb-16">
             <div className="inline-flex items-center gap-2 rounded-full border bg-background/80 backdrop-blur-sm px-4 py-1.5 text-sm mb-4">
               <Sparkles className="h-4 w-4 text-primary" />
-              <span className="font-medium">Why Finance Teams Choose DocuFin</span>
+              <span className="font-medium">Why Finance Teams Choose Finance DataLink</span>
             </div>
             <h2 className="text-3xl md:text-5xl font-bold mb-4">
               Built for <span className="gradient-text">Professionals</span>
@@ -280,7 +280,7 @@ export default function Home() {
               Designed for <span className="gradient-text">Finance Professionals</span>
             </h2>
             <p className="text-muted-foreground max-w-lg mx-auto">
-              Whether you're a solo bookkeeper or a finance team — DocuFin scales with you.
+              Whether you're a solo bookkeeper or a finance team — Finance DataLink scales with you.
             </p>
           </div>
 

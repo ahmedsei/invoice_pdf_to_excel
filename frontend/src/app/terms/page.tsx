@@ -18,7 +18,7 @@ export default function TermsPage() {
         <section>
           <h2 className="text-xl font-semibold mb-3">1. Acceptance of Terms</h2>
           <p className="text-muted-foreground">
-            By using DocuFin ("the Service"), you agree to these Terms of
+              By using Finance DataLink ("the Service"), you agree to these Terms of
             Service. If you do not agree, do not use the Service.
           </p>
         </section>
@@ -26,7 +26,7 @@ export default function TermsPage() {
         <section>
           <h2 className="text-xl font-semibold mb-3">2. Description of Service</h2>
           <p className="text-muted-foreground">
-            DocuFin is a financial document processing platform that converts
+            Finance DataLink is a financial document processing platform that converts
             invoices, receipts, bank statements, purchase orders, tax documents,
             and payroll documents into structured Excel files. The Service processes
             uploaded PDFs, extracts document data, and provides downloadable Excel
@@ -63,7 +63,7 @@ export default function TermsPage() {
           <p className="text-muted-foreground">
             Paid plans are billed monthly through Stripe. Payments are processed
             securely by Stripe. We do not store payment information. Refunds are
-            handled on a case-by-case basis. Contact support@docufin.com for
+            handled on a case-by-case basis. Contact support@financedatalink.com for
             billing inquiries.
           </p>
         </section>
@@ -71,7 +71,7 @@ export default function TermsPage() {
         <section>
           <h2 className="text-xl font-semibold mb-3">6. Data Processing</h2>
           <p className="text-muted-foreground">
-            DocuFin processes financial documents to extract data and generate Excel
+            Finance DataLink processes financial documents to extract data and generate Excel
             files. We implement a zero-retention policy:
           </p>
           <ul className="list-disc pl-6 mt-2 space-y-2 text-muted-foreground">
@@ -86,7 +86,7 @@ export default function TermsPage() {
           <h2 className="text-xl font-semibold mb-3">7. Intellectual Property</h2>
           <p className="text-muted-foreground">
             You retain all rights to your document data and the generated Excel files.
-            DocuFin retains all rights to the Service software, design, and
+            Finance DataLink retains all rights to the Service software, design, and
             branding.
           </p>
         </section>
@@ -94,7 +94,7 @@ export default function TermsPage() {
         <section>
           <h2 className="text-xl font-semibold mb-3">8. Limitation of Liability</h2>
           <p className="text-muted-foreground">
-            DocuFin is provided "as is" without warranty of any kind. We are
+            Finance DataLink is provided "as is" without warranty of any kind. We are
             not liable for any damages arising from the use of the Service, including
             but not limited to data loss, business interruption, or financial loss.
             The extraction accuracy depends on the quality of the uploaded document and may
@@ -123,7 +123,7 @@ export default function TermsPage() {
         <section>
           <h2 className="text-xl font-semibold mb-3">11. Contact</h2>
           <p className="text-muted-foreground">
-            For questions about these terms, contact legal@docufin.com.
+            For questions about these terms, contact legal@financedatalink.com.
           </p>
         </section>
 

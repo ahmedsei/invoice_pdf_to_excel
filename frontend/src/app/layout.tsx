@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "DocuFin — Financial Document Processing Platform",
+  title: "Finance DataLink — Financial Document Processing Platform",
   description:
     "Extract structured data from invoices, receipts, bank statements, and more. Privacy-first financial document processing for bookkeepers, accountants, and finance teams.",
   keywords: [

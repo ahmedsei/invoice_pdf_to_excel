@@ -133,7 +133,8 @@ export default function PricingPage() {
       }
 
       const user = await createUser(storedEmail);
-      const result = await createCheckout(priceId, user.user_id);
+      const result = await createCheckout(priceId, user.id);
+
 
       window.location.href = result.url;
     } catch (err) {

@@ -27,9 +27,17 @@ from app.api.v1.health import router as health_router
 from app.api.v1.extract import router as extract_router
 from app.api.v1.export import router as export_router
 from app.api.v1.download import router as download_router
+from app.api.v1.workbook import router as workbook_router
+from app.api.v1.cloud_destinations import router as cloud_destinations_router
 from app.api.v1.users import router as users_router
+
 from app.api.v1.payments import router as payments_router
 from app.api.v1.feature_requests import router as feature_requests_router
+from app.api.v1.auth import router as auth_router
+from app.api.v1.dashboard import router as dashboard_router
+from app.api.v1.integrations import router as integrations_router
+
+
 from app.config import settings
 from app.utils.exceptions import (
     AppException,
@@ -197,9 +205,17 @@ app.include_router(health_router, prefix="/api/v1")
 app.include_router(extract_router, prefix="/api/v1")
 app.include_router(export_router, prefix="/api/v1")
 app.include_router(download_router, prefix="/api/v1")
+app.include_router(workbook_router, prefix="/api/v1")
+app.include_router(cloud_destinations_router, prefix="/api/v1")
 app.include_router(users_router, prefix="/api/v1")
+
+
 app.include_router(payments_router, prefix="/api/v1")
 app.include_router(feature_requests_router, prefix="/api/v1")
+app.include_router(auth_router, prefix="/api/v1")
+app.include_router(dashboard_router, prefix="/api/v1")
+app.include_router(integrations_router, prefix="/api/v1")
+
 
 # ---------------------------------------------------------------------------
 # Root Endpoint

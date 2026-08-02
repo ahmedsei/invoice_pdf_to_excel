@@ -1,7 +1,7 @@
 """
 Payment Service
 
-Handles Stripe payment integration for DocuFin — Financial Document Processing Platform.
+Handles Stripe payment integration for Finance DataLink — Financial Document Processing Platform.
 Includes:
 - Checkout session creation
 - Webhook event processing
@@ -14,7 +14,8 @@ from datetime import datetime, timezone
 from decimal import Decimal
 
 import stripe
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models.payment import Payment
@@ -55,9 +56,9 @@ class PaymentService:
     # Checkout Session
     # ------------------------------------------------------------------
 
-    async def create_checkout_session(
+    def create_checkout_session(
         self,
-        db: AsyncSession,
+        db: Session,
         user_id: str,
         price_id: str,
         success_url: str,
@@ -126,7 +127,7 @@ class PaymentService:
     # Webhook Handling
     # ------------------------------------------------------------------
 
-    async def handle_webhook(self, db: AsyncSession, payload: bytes, sig_header: str) -> str:
+    def handle_webhook(self, db: Session, payload: bytes, sig_header: str) -> str:
         """
         Process a Stripe webhook event.
 
@@ -176,32 +177,32 @@ class PaymentService:
         # Process the event
         handler = self._event_handlers.get(event_type)
         if handler:
-            await handler(db, event["data"]["object"])
+            handler(self, db, event["data"]["object"])
         else:
             logger.debug("No handler for event type", extra={"type": event_type})
 
         return event_type
 
-    async def _handle_checkout_completed(self, db: AsyncSession, session: dict) -> None:
+    def _handle_checkout_completed(self, db: Session, session_data: dict) -> None:
         """Handle checkout.session.completed event."""
-        user_id = session.get("client_reference_id") or session.get("metadata", {}).get("user_id")
+        user_id = session_data.get("client_reference_id") or session_data.get("metadata", {}).get("user_id")
         if not user_id:
-            logger.error("No user_id in checkout session", extra={"session_id": session.get("id")})
+            logger.error("No user_id in checkout session", extra={"session_id": session_data.get("id")})
             return
 
         # Create payment record
         payment = Payment(
             user_id=user_id,
-            stripe_payment_id=session.get("payment_intent"),
-            amount=Decimal(str(session.get("amount_total", 0))) / 100,
-            currency=session.get("currency", "usd").upper(),
+            stripe_payment_id=session_data.get("payment_intent"),
+            amount=Decimal(str(session_data.get("amount_total", 0))) / 100,
+            currency=session_data.get("currency", "usd").upper(),
             payment_type="subscription",
             status="completed",
         )
         db.add(payment)
 
         # Create subscription record
-        subscription_id = session.get("subscription")
+        subscription_id = session_data.get("subscription")
         if subscription_id:
             # Get subscription details from Stripe
             try:
@@ -230,16 +231,15 @@ class PaymentService:
             except stripe.StripeError as e:
                 logger.error("Failed to retrieve subscription", extra={"error": str(e)})
 
-        await db.flush()
+        db.flush()
 
-    async def _handle_subscription_updated(self, db: AsyncSession, subscription: dict) -> None:
+    def _handle_subscription_updated(self, db: Session, subscription: dict) -> None:
         """Handle customer.subscription.updated event."""
         stripe_sub_id = subscription.get("id")
         status = subscription.get("status")
 
         # Find the local subscription record
-        from sqlalchemy import select
-        result = await db.execute(
+        result = db.execute(
             select(Subscription).where(
                 Subscription.stripe_subscription_id == stripe_sub_id
             )
@@ -260,14 +260,13 @@ class PaymentService:
                 "Updated subscription",
                 extra={"stripe_id": stripe_sub_id, "status": status},
             )
-        await db.flush()
+        db.flush()
 
-    async def _handle_subscription_deleted(self, db: AsyncSession, subscription: dict) -> None:
+    def _handle_subscription_deleted(self, db: Session, subscription: dict) -> None:
         """Handle customer.subscription.deleted event."""
         stripe_sub_id = subscription.get("id")
 
-        from sqlalchemy import select
-        result = await db.execute(
+        result = db.execute(
             select(Subscription).where(
                 Subscription.stripe_subscription_id == stripe_sub_id
             )
@@ -281,7 +280,7 @@ class PaymentService:
                 "Canceled subscription",
                 extra={"stripe_id": stripe_sub_id},
             )
-        await db.flush()
+        db.flush()
 
     # Event handler registry
     _event_handlers = {

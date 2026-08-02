@@ -1,6 +1,6 @@
 # Invoice PDF → Excel Extractor SaaS
 
-## Architecture Document v1.0 (MVP)
+## Architecture Document v1.0.0 (MVP)
 
 **Author:** Ahmed Fuseini
 **Project Type:** SaaS MVP
@@ -509,7 +509,83 @@ Environment variables:
 
 ---
 
-# 16. Future Architecture Evolution
+# 16. Vendor Workbook & Save Destinations
+
+## Overview
+
+After extraction, the user chooses **where** the approved invoice should be saved.
+This is the "Where should this invoice be saved?" workflow. The local Excel
+Workbook destination is fully implemented, and cloud destinations (Microsoft
+Excel Online and Google Sheets) are implemented via the cloud destinations
+module. All destinations share the same canonical row schema.
+
+## Save Destinations
+
+| Destination            | Status     | Description                                        |
+| ---------------------- | ---------- | -------------------------------------------------- |
+| Download to computer   | ✅ Live    | Generate a formatted Excel file from extracted data |
+| Local Excel Workbook   | ✅ Live    | Append invoice as a new row to an existing .xlsx    |
+| Microsoft Excel Online | ✅ Live    | Append to a workbook in OneDrive/SharePoint         |
+| Google Sheets          | ✅ Live    | Append to a spreadsheet in Google Drive             |
+
+
+## Canonical Row Schema
+
+All destinations share a single canonical column order defined in
+`backend/app/services/workbook_service.py` (`VENDOR_WORKBOOK_COLUMNS`). This
+ensures the same row can be pushed to any destination (local, cloud, or
+accounting software) without transformation.
+
+```
+Invoice Number | Invoice Date | Vendor Name | Customer Name | Description
+Quantity | Unit Price | Line Total | Subtotal | Tax | Total Amount | Currency
+```
+
+## Local Excel Workbook Flow
+
+```text
+User selects "Local Excel Workbook"
+        ▼
+User uploads existing .xlsx workbook
+        ▼
+POST /api/v1/workbook/append  (job_id + workbook file)
+        ▼
+WorkbookService loads workbook in memory
+        ▼
+Finds or creates header row
+        ▼
+Appends invoice as a new row
+        ▼
+Returns updated workbook bytes
+        ▼
+User downloads updated workbook
+```
+
+Key behaviors:
+
+* **Header detection:** If the first row already contains known columns, it is
+  reused. Otherwise a styled header row is created.
+* **Row placement:** The invoice is appended at the first empty row below the
+  header, preserving existing content and formatting.
+* **Zero retention:** The workbook is processed entirely in memory. No file is
+  written to disk and no invoice content is stored.
+* **Multi-line items:** If an invoice has multiple line items, the first line
+  item populates the line-item columns while invoice totals are preserved.
+
+## Cloud Destinations
+
+The cloud destinations module (`backend/app/services/cloud_destination_service.py`)
+implements Microsoft Excel Online and Google Sheets. Each destination:
+
+1. Uses an OAuth flow to obtain an access token.
+2. Reuses `VENDOR_WORKBOOK_COLUMNS` to build the row.
+3. Appends the row via the provider's API (Graph API, Sheets API).
+4. Returns a link to the updated file instead of a download.
+
+
+---
+
+# 17. Future Architecture Evolution
 
 Not part of MVP but planned:
 
@@ -521,9 +597,12 @@ Not part of MVP but planned:
 * Mobile applications
 * Distributed OCR workers
 
+
+
 ---
 
-# 17. Architecture Decisions Summary
+# 18. Architecture Decisions Summary
+
 
 | Area     | Decision              | Rationale                      |
 | -------- | --------------------- | ------------------------------ |
@@ -549,4 +628,4 @@ This architecture is intentionally optimized for:
 * **Clear scalability path**
 * **Zero data retention for maximum privacy and compliance**
 
-It avoids premature complexity while establishing a solid foundation for future growth into a full invoice automation platform.
+It avoids premature complexity while establishing a solid foundation for future growth into a full financial document automation platform.

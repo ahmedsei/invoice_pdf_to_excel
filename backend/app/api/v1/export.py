@@ -7,7 +7,7 @@ POST /api/v1/export — Generate an Excel file from a previous extraction job.
 import logging
 
 from fastapi import APIRouter, Depends
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.database.session import get_db
 from app.schemas.extract import ExportRequest, ExportResponse
@@ -22,9 +22,9 @@ from app.api.v1.extract import _job_store
 
 
 @router.post("/export", response_model=ExportResponse)
-async def export_excel(
+def export_excel(
     request: ExportRequest,
-    db: AsyncSession = Depends(get_db),
+    db: Session = Depends(get_db),
 ):
     """
     Generate an Excel file from a previous extraction job.
@@ -57,7 +57,7 @@ async def export_excel(
         "Export requested",
         extra={
             "job_id": request.job_id,
-            "filename": filename,
+            "file_name": filename,
         },
     )
 

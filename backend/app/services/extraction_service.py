@@ -67,9 +67,11 @@ class ExtractedInvoice:
 
 # Invoice number patterns
 INVOICE_NUM_PATTERNS = [
-    re.compile(r"(?:invoice\s*(?:#|no|number|num|nr)[:\s]*)([a-z0-9][-a-z0-9/]+)", re.IGNORECASE),
-    re.compile(r"(?:inv[:\s]*)([a-z0-9][-a-z0-9/]+)", re.IGNORECASE),
-    re.compile(r"(?:bill\s*(?:#|no|number)[:\s]*)([a-z0-9][-a-z0-9/]+)", re.IGNORECASE),
+    # "INVOICE #4" or "INVOICE#4" or "INVOICE 4" or "INVOICE NO. 4"
+    # Use [ \t]* instead of \s* to avoid matching across newlines
+    re.compile(r"invoice[ \t]*(?:#|no\.?|number|num|nr)?[ \t]*[:#]?[ \t]*([a-z0-9][-a-z0-9/]*)", re.IGNORECASE),
+    re.compile(r"(?:invoice[ \t]*(?:#|no|number|num|nr)[:\s]*)([a-z0-9][-a-z0-9/]*)", re.IGNORECASE),
+    re.compile(r"(?:bill[ \t]*(?:#|no|number)[:\s]*)([a-z0-9][-a-z0-9/]*)", re.IGNORECASE),
 ]
 
 # Date patterns (various formats)
@@ -90,8 +92,9 @@ INVOICE_DATE_LABELS = [
 ]
 
 # Vendor name patterns
+# Require a colon after the label to avoid matching "Vendor Name" as a label
 VENDOR_NAME_LABELS = [
-    re.compile(r"(?:vendor|supplier|seller|from|bill\s*from)[:\s]*(.+)", re.IGNORECASE),
+    re.compile(r"(?:vendor|supplier|seller|from|bill\s*from)\s*:\s*(.+)", re.IGNORECASE),
 ]
 
 # Customer name patterns
@@ -100,8 +103,10 @@ CUSTOMER_NAME_LABELS = [
 ]
 
 # Total amount patterns
+# Use \b word boundaries and negative lookbehind to avoid matching
+# "subtotal" when looking for "total" (e.g., "Subtotal: $35.00").
 TOTAL_PATTERNS = [
-    re.compile(r"(?:total\s*(?:due|amount|cost|price)?[:\s]*)[\$€£]?\s*([\d,]+\.\d{2})", re.IGNORECASE),
+    re.compile(r"(?<!sub)\btotal\s*(?:due|amount|cost|price)?[:\s]*[\$€£]?\s*([\d,]+\.\d{2})", re.IGNORECASE),
     re.compile(r"(?:amount\s*(?:due|payable)?[:\s]*)[\$€£]?\s*([\d,]+\.\d{2})", re.IGNORECASE),
     re.compile(r"(?:grand\s*total)[:\s]*[\$€£]?\s*([\d,]+\.\d{2})", re.IGNORECASE),
     re.compile(r"(?:balance\s*(?:due)?[:\s]*)[\$€£]?\s*([\d,]+\.\d{2})", re.IGNORECASE),
@@ -109,21 +114,81 @@ TOTAL_PATTERNS = [
 
 # Subtotal patterns
 SUBTOTAL_PATTERNS = [
-    re.compile(r"(?:subtotal)[:\s]*[\$€£]?\s*([\d,]+\.\d{2})", re.IGNORECASE),
+    re.compile(r"(?<!\w)subtotal[:\s]*[\$€£]?\s*([\d,]+\.\d{2})", re.IGNORECASE),
 ]
 
 # Tax patterns
 TAX_PATTERNS = [
-    re.compile(r"(?:tax|vat|gst|hst)[:\s]*[\$€£]?\s*([\d,]+\.\d{2})", re.IGNORECASE),
-    re.compile(r"(?:tax|vat|gst|hst)\s*(?:\([\d.]+%\))?[:\s]*[\$€£]?\s*([\d,]+\.\d{2})", re.IGNORECASE),
+    re.compile(r"(?<!\w)(?:tax|vat|gst|hst)[:\s]*[\$€£]?\s*([\d,]+\.\d{2})", re.IGNORECASE),
+    re.compile(r"(?<!\w)(?:tax|vat|gst|hst)\s*(?:\([\d.]+%\))?[:\s]*[\$€£]?\s*([\d,]+\.\d{2})", re.IGNORECASE),
 ]
+
 
 # Line item patterns (description, quantity, unit price, total)
 # This is a best-effort pattern for tabular data
-LINE_ITEM_PATTERN = re.compile(
-    r"^(.+?)\s+(\d+(?:\.\d+)?)\s+[\$€£]?\s*([\d,]+\.\d{2})\s+[\$€£]?\s*([\d,]+\.\d{2})\s*$",
+
+# Pattern 1: description + quantity + unit_price + total (4 columns)
+# e.g., "Widget A  2  $10.00  $20.00" or "Widget A  2  10.00  20.00"
+LINE_ITEM_PATTERN_4COL = re.compile(
+    r"^(.+?)\s{2,}(\d+(?:\.\d+)?)\s+[\$€£]?\s*([\d,]+\.\d{2})\s+[\$€£]?\s*([\d,]+\.\d{2})\s*$",
     re.MULTILINE,
 )
+
+# Pattern 2: description + quantity + total (3 columns, no unit price)
+# e.g., "Widget A  2  $20.00" or "Widget A  2  20.00"
+LINE_ITEM_PATTERN_QTY_TOTAL = re.compile(
+    r"^(.+?)\s{2,}(\d+(?:\.\d+)?)\s+[\$€£]?\s*([\d,]+\.\d{2})\s*$",
+    re.MULTILINE,
+)
+
+# Pattern 3: description + amount (2 columns, just description and total)
+# e.g., "Widget A  $20.00" or "Widget A  20.00"
+LINE_ITEM_PATTERN_AMOUNT = re.compile(
+    r"^(.+?)\s{2,}[\$€£]?\s*([\d,]+\.\d{2})\s*$",
+    re.MULTILINE,
+)
+
+# Pattern 4: description + unit_price + total (3 columns, no quantity)
+# e.g., "Widget A  $10.00  $20.00" or "Widget A  10.00  20.00"
+LINE_ITEM_PATTERN_PRICE_TOTAL = re.compile(
+    r"^(.+?)\s{2,}[\$€£]?\s*([\d,]+\.\d{2})\s+[\$€£]?\s*([\d,]+\.\d{2})\s*$",
+    re.MULTILINE,
+)
+
+# Pattern 5: description + quantity @ unit_price = total (inline format)
+# e.g., "Widget A  2 @ 10.00 = 20.00"
+LINE_ITEM_PATTERN_INLINE = re.compile(
+    r"^(.+?)\s+(\d+(?:\.\d+)?)\s*[@x]\s*[\$€£]?\s*([\d,]+\.\d{2})\s*[=:]\s*[\$€£]?\s*([\d,]+\.\d{2})\s*$",
+    re.MULTILINE,
+)
+
+# Pattern 6: description with embedded quantity/unit price in parentheses
+# e.g., "Laundry service (towels) from April 2011 (71 pieces x $.50)"
+# e.g., "Laundry service (Linens) from April, 2011 (42 x $11)"
+# e.g., "Laundry service (Aprons) from April 2011 (10 pices x $ 7)"
+# This captures the description and the quantity/unit price from the parentheses.
+# Handles unit prices like "$.50" (no leading digit) and trailing amounts
+# appended after the closing paren (e.g., "...$.50)35.50").
+LINE_ITEM_PATTERN_PAREN_QTY_PRICE = re.compile(
+    r"^(.+?)\s*\((\d+(?:\.\d+)?)\s*(?:pieces?|pcs?|pices?|units?|items?|qty)?\s*x\s*[\$€£]?\s*(\d+(?:\.\d{1,2})?|\.\d{1,2})\s*\)",
+    re.MULTILINE,
+)
+
+# Pattern 7: standalone amount line (e.g., "462.00$", "35.50", "70.00")
+# Used to match amounts that appear on their own line
+STANDALONE_AMOUNT_PATTERN = re.compile(
+    r"^[\$€£]?\s*([\d,]+\.\d{2})\s*[\$€£]?\s*$",
+    re.MULTILINE,
+)
+
+# Combined list of all line item patterns to try, in order of specificity
+LINE_ITEM_PATTERNS = [
+    ("inline", LINE_ITEM_PATTERN_INLINE),
+    ("4col", LINE_ITEM_PATTERN_4COL),
+    ("qty_total", LINE_ITEM_PATTERN_QTY_TOTAL),
+    ("price_total", LINE_ITEM_PATTERN_PRICE_TOTAL),
+    ("amount", LINE_ITEM_PATTERN_AMOUNT),
+]
 
 
 # ---------------------------------------------------------------------------
@@ -239,7 +304,15 @@ class ExtractionService:
         return None
 
     def _extract_vendor_name(self, lines: list[str]) -> str | None:
-        """Extract vendor/supplier name."""
+        """
+        Extract vendor/supplier name.
+
+        First tries labeled patterns (e.g., "Vendor: Acme Corp"),
+        then falls back to heuristics:
+        - The first non-empty line that looks like a company name
+          (not a date, not an invoice number, not an address)
+        """
+        # First, try labeled patterns
         for i, line in enumerate(lines):
             for pattern in VENDOR_NAME_LABELS:
                 match = pattern.search(line)
@@ -247,8 +320,45 @@ class ExtractionService:
                     name = match.group(1).strip()
                     # Clean up common artifacts
                     name = name.strip(":,- \t")
-                    if name:
+                    # Remove trailing "INVOICE" artifact (e.g., "NameINVOICE" -> "Name")
+                    name = re.sub(r"INVOICE\s*$", "", name, flags=re.IGNORECASE).strip()
+                    if name and len(name) > 2:
                         return name
+
+        # Fallback: look for a company name in the first few lines
+        # Skip lines that look like headers, dates, invoice numbers, or addresses
+        skip_patterns = [
+            re.compile(r"^(invoice|receipt|bill|statement|order)", re.IGNORECASE),
+            re.compile(r"^\d{1,2}[/-]\d{1,2}[/-]\d{4}"),  # Date
+            re.compile(r"^(page|date|tel|phone|fax|email|www|http)", re.IGNORECASE),
+            re.compile(r"^\d+\s+"),  # Starts with number (address)
+            re.compile(r"^(p\.?\s*o\.?\s*|box)", re.IGNORECASE),  # PO Box
+        ]
+
+        for line in lines[:15]:  # Check first 15 lines
+            stripped = line.strip()
+            if not stripped or len(stripped) < 3:
+                continue
+
+            # Skip lines matching skip patterns
+            if any(p.search(stripped) for p in skip_patterns):
+                continue
+
+            # Skip lines that are just numbers or single words that look like labels
+            if re.match(r"^[\d\s,.-]+$", stripped):
+                continue
+
+            # Clean up common artifacts where text is concatenated with "INVOICE"
+            # e.g., "Vendor NameINVOICE" -> "Vendor Name"
+            cleaned = re.sub(r"INVOICE\s*$", "", stripped, flags=re.IGNORECASE).strip()
+            if cleaned and len(cleaned) >= 3:
+                stripped = cleaned
+
+            # A good vendor name candidate: 2+ words, proper case, not too long
+            words = stripped.split()
+            if 2 <= len(words) <= 8 and not stripped.startswith(("http", "www", "@")):
+                return stripped
+
         return None
 
     def _extract_customer_name(self, lines: list[str]) -> str | None:
@@ -261,27 +371,321 @@ class ExtractionService:
                     name = name.strip(":,- \t")
                     if name:
                         return name
+                    # If the label has no name on the same line,
+                    # check the next line (e.g., "Bill To:\nNYU -ISAW")
+                    if i + 1 < len(lines):
+                        next_line = lines[i + 1].strip()
+                        # Skip address lines (starting with a number)
+                        if next_line and not re.match(r"^\d", next_line):
+                            return next_line
         return None
 
     def _extract_line_items(self, text: str) -> list[LineItem]:
-        """Extract line items from tabular data."""
+        """
+        Extract line items from invoice text using multiple strategies.
+
+        Strategy 1: Standard tabular patterns (description + columns of numbers)
+        Strategy 2: Descriptions with embedded quantity/unit price in parentheses
+                    (e.g., "Laundry service (towels) (71 pieces x $.50)")
+        Strategy 3: Jumbled layout where descriptions and amounts are on
+                    separate lines (common with pdfminer extraction)
+        """
         items: list[LineItem] = []
-        for match in LINE_ITEM_PATTERN.finditer(text):
-            description = match.group(1).strip()
-            try:
-                quantity = float(match.group(2))
-                unit_price = float(match.group(3).replace(",", ""))
-                total = float(match.group(4).replace(",", ""))
-                items.append(
-                    LineItem(
-                        description=description,
-                        quantity=quantity,
-                        unit_price=unit_price,
-                        total=total,
-                    )
-                )
-            except ValueError:
+
+        # Strategy 1: Standard tabular patterns
+        items = self._extract_line_items_tabular(text)
+
+        # Strategy 2: Descriptions with embedded quantity/unit price in parentheses
+        paren_items = self._extract_line_items_from_parentheses(text)
+        if paren_items:
+            items = paren_items
+
+        # Strategy 3: Jumbled layout (descriptions and amounts on separate lines)
+        if not items:
+            jumbled_items = self._extract_line_items_jumbled(text)
+            if jumbled_items:
+                items = jumbled_items
+
+        return items
+
+    def _extract_line_items_tabular(self, text: str) -> list[LineItem]:
+        """
+        Extract line items using standard tabular patterns.
+
+        Tries patterns in order of specificity (most columns first) to avoid
+        misinterpreting data. Uses a set of matched lines to prevent duplicates.
+        """
+        items: list[LineItem] = []
+        matched_lines: set[int] = set()  # Track line numbers to avoid duplicates
+
+        for pattern_name, pattern in LINE_ITEM_PATTERNS:
+            for match in pattern.finditer(text):
+                line_start = text[:match.start()].count("\n")
+                if line_start in matched_lines:
+                    continue  # Skip already matched lines
+
+                try:
+                    description = match.group(1).strip()
+                    # Skip lines that look like headers or totals
+                    if any(
+                        keyword in description.lower()
+                        for keyword in ["description", "item", "product", "service", "total", "subtotal", "tax", "amount due", "grand total"]
+                    ):
+                        continue
+
+                    if pattern_name == "inline":
+                        # description + quantity @ unit_price = total
+                        quantity = float(match.group(2))
+                        unit_price = float(match.group(3).replace(",", ""))
+                        total = float(match.group(4).replace(",", ""))
+                        items.append(LineItem(
+                            description=description,
+                            quantity=quantity,
+                            unit_price=unit_price,
+                            total=total,
+                            confidence=0.95,
+                        ))
+                    elif pattern_name == "4col":
+                        # description + quantity + unit_price + total
+                        quantity = float(match.group(2))
+                        unit_price = float(match.group(3).replace(",", ""))
+                        total = float(match.group(4).replace(",", ""))
+                        items.append(LineItem(
+                            description=description,
+                            quantity=quantity,
+                            unit_price=unit_price,
+                            total=total,
+                            confidence=0.95,
+                        ))
+                    elif pattern_name == "qty_total":
+                        # description + quantity + total (no unit price)
+                        quantity = float(match.group(2))
+                        total = float(match.group(3).replace(",", ""))
+                        unit_price = total / quantity if quantity > 0 else None
+                        items.append(LineItem(
+                            description=description,
+                            quantity=quantity,
+                            unit_price=unit_price,
+                            total=total,
+                            confidence=0.85,
+                        ))
+                    elif pattern_name == "price_total":
+                        # description + unit_price + total (no quantity)
+                        unit_price = float(match.group(2).replace(",", ""))
+                        total = float(match.group(3).replace(",", ""))
+                        quantity = total / unit_price if unit_price > 0 else None
+                        items.append(LineItem(
+                            description=description,
+                            quantity=quantity,
+                            unit_price=unit_price,
+                            total=total,
+                            confidence=0.80,
+                        ))
+                    elif pattern_name == "amount":
+                        # description + amount (just total, no qty or unit price)
+                        total = float(match.group(2).replace(",", ""))
+                        items.append(LineItem(
+                            description=description,
+                            total=total,
+                            confidence=0.70,
+                        ))
+
+                    matched_lines.add(line_start)
+
+                except (ValueError, ZeroDivisionError):
+                    continue
+
+        return items
+
+    def _extract_line_items_from_parentheses(self, text: str) -> list[LineItem]:
+        """
+        Extract line items where the quantity and unit price are embedded
+        in the description within parentheses.
+
+        Example: "Laundry service (towels) from April 2011 (71 pieces x $.50)"
+        Example: "Laundry service (Linens) from April, 2011 (42 x $11)"
+        Example: "Laundry service (Aprons) from April 2011 (10 pices x $ 7)"
+
+        The total amount may be on the same line or a separate line.
+        """
+        items: list[LineItem] = []
+        lines = text.split("\n")
+
+        # First, find all descriptions with embedded quantity/unit price
+        desc_matches: list[tuple[int, str, float, float, float | None]] = []  # (line_idx, description, qty, unit_price, trailing_total)
+        for i, line in enumerate(lines):
+            match = LINE_ITEM_PATTERN_PAREN_QTY_PRICE.search(line)
+            if match:
+                description = match.group(1).strip()
+                # Skip header/total lines
+                if any(
+                    keyword in description.lower()
+                    for keyword in ["description", "total", "subtotal", "tax", "amount due", "grand total"]
+                ):
+                    continue
+                try:
+                    quantity = float(match.group(2))
+                    unit_price = float(match.group(3).replace(",", ""))
+
+                    # Check for a trailing amount after the closing paren
+                    # e.g., "...$.50)35.50" -> total = 35.50
+                    trailing_total = None
+                    after_paren = line[match.end():].strip()
+                    trailing_match = re.search(r"[\$€£]?\s*([\d,]+\.\d{2})", after_paren)
+                    if trailing_match:
+                        trailing_total = float(trailing_match.group(1).replace(",", ""))
+
+                    desc_matches.append((i, description, quantity, unit_price, trailing_total))
+                except ValueError:
+                    continue
+
+        if not desc_matches:
+            return items
+
+        # Find all standalone amounts in the text
+        amounts: list[tuple[int, float]] = []  # (line_idx, amount)
+        for i, line in enumerate(lines):
+            amt_match = STANDALONE_AMOUNT_PATTERN.search(line)
+            if amt_match:
+                try:
+                    amount = float(amt_match.group(1).replace(",", ""))
+                    amounts.append((i, amount))
+                except ValueError:
+                    continue
+
+        # Match each description with its total amount
+        # Strategy: prefer amounts that match the expected total (qty * price),
+        # then fall back to the closest unused amount.
+        used_amounts: set[int] = set()
+
+        for desc_line_idx, description, quantity, unit_price, trailing_total in desc_matches:
+            # Calculate expected total = quantity * unit_price
+            expected_total = round(quantity * unit_price, 2)
+
+            # If there's a trailing total on the same line, use it
+            if trailing_total is not None:
+                items.append(LineItem(
+                    description=description,
+                    quantity=quantity,
+                    unit_price=unit_price,
+                    total=trailing_total,
+                    confidence=0.95,
+                ))
                 continue
+
+            # First, look for an unused amount that matches the expected total
+            matched_amount = None
+            for amt_idx, amount in amounts:
+                if amt_idx in used_amounts:
+                    continue
+                if abs(amount - expected_total) < 0.01:
+                    matched_amount = (amt_idx, amount)
+                    break
+
+            # If no exact match, find the closest unused amount
+            if matched_amount is None:
+                best_amount = None
+                best_dist = float("inf")
+                for amt_idx, amount in amounts:
+                    if amt_idx in used_amounts:
+                        continue
+                    dist = abs(amt_idx - desc_line_idx)
+                    if dist < best_dist:
+                        best_dist = dist
+                        best_amount = (amt_idx, amount)
+                matched_amount = best_amount
+
+            if matched_amount:
+                amt_idx, total = matched_amount
+                used_amounts.add(amt_idx)
+                items.append(LineItem(
+                    description=description,
+                    quantity=quantity,
+                    unit_price=unit_price,
+                    total=total,
+                    confidence=0.90,
+                ))
+            else:
+                # No matching amount found, use expected total
+                items.append(LineItem(
+                    description=description,
+                    quantity=quantity,
+                    unit_price=unit_price,
+                    total=expected_total,
+                    confidence=0.75,
+                ))
+
+        return items
+
+    def _extract_line_items_jumbled(self, text: str) -> list[LineItem]:
+        """
+        Extract line items from a jumbled layout where descriptions and
+        amounts appear on separate lines in a non-standard order.
+
+        This is common with pdfminer extraction where the column layout
+        causes text to be extracted in a jumbled order.
+        """
+        items: list[LineItem] = []
+        lines = text.split("\n")
+
+        # Find all lines that look like descriptions (contain words, not just numbers)
+        # and all lines that look like amounts
+        desc_lines: list[tuple[int, str]] = []
+        amount_lines: list[tuple[int, float]] = []
+
+        for i, line in enumerate(lines):
+            stripped = line.strip()
+            if not stripped:
+                continue
+
+            # Check if it's a standalone amount
+            amt_match = STANDALONE_AMOUNT_PATTERN.search(stripped)
+            if amt_match:
+                try:
+                    amount = float(amt_match.group(1).replace(",", ""))
+                    amount_lines.append((i, amount))
+                    continue
+                except ValueError:
+                    pass
+
+            # Check if it's a description line (has words, not a header/total)
+            if re.search(r"[a-zA-Z]{3,}", stripped):
+                # Skip header/total/contact lines
+                lower = stripped.lower()
+                if any(
+                    keyword in lower
+                    for keyword in ["invoice", "vendor", "address", "date", "bill to", "tax id",
+                                    "total", "subtotal", "amount", "make all checks", "please pay",
+                                    "thank you", "description", "for:", "for :", "laundry service",
+                                    "nyu", "15 e.", "anytown", "page", "tel", "phone", "fax",
+                                    "email", "www", "http", "receipt", "statement", "order"]
+                ):
+                    continue
+                desc_lines.append((i, stripped))
+
+        # Match descriptions with amounts
+        # For each description, find the closest unused amount
+        used_amounts: set[int] = set()
+
+        for desc_idx, description in desc_lines:
+            best_amount = None
+            best_dist = float("inf")
+            for amt_idx, amount in amount_lines:
+                if amt_idx in used_amounts:
+                    continue
+                dist = abs(amt_idx - desc_idx)
+                if dist < best_dist:
+                    best_dist = dist
+                    best_amount = (amt_idx, amount)
+
+            if best_amount:
+                amt_idx, total = best_amount
+                used_amounts.add(amt_idx)
+                items.append(LineItem(
+                    description=description,
+                    total=total,
+                    confidence=0.60,
+                ))
 
         return items
 

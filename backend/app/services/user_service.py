@@ -2,7 +2,7 @@
 User Service
 
 Handles user management, usage tracking, and quota enforcement.
-Part of DocuFin — Financial Document Processing Platform.
+Part of Finance DataLink — Financial Document Processing Platform.
 All document content is ephemeral — only metadata is stored.
 """
 
@@ -10,7 +10,7 @@ import logging
 from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import select, func
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.models.user import User
 from app.models.subscription import Subscription
@@ -40,7 +40,7 @@ class UserService:
     # User CRUD
     # ------------------------------------------------------------------
 
-    async def get_or_create_user(self, db: AsyncSession, email: str) -> User:
+    def get_or_create_user(self, db: Session, email: str) -> User:
         """
         Find a user by email or create a new one.
 
@@ -52,7 +52,7 @@ class UserService:
             The existing or newly created User.
         """
         # Try to find existing user
-        result = await db.execute(select(User).where(User.email == email))
+        result = db.execute(select(User).where(User.email == email))
         user = result.scalar_one_or_none()
 
         if user:
@@ -62,11 +62,11 @@ class UserService:
         # Create new user
         user = User(email=email)
         db.add(user)
-        await db.flush()
+        db.flush()
         logger.info("Created new user", extra={"user_id": user.id, "email": email})
         return user
 
-    async def get_user_by_id(self, db: AsyncSession, user_id: str) -> User:
+    def get_user_by_id(self, db: Session, user_id: str) -> User:
         """
         Get a user by their ID.
 
@@ -80,7 +80,7 @@ class UserService:
         Raises:
             NotFoundError: If the user is not found.
         """
-        result = await db.execute(select(User).where(User.id == user_id))
+        result = db.execute(select(User).where(User.id == user_id))
         user = result.scalar_one_or_none()
         if not user:
             raise NotFoundError(resource="User", details={"user_id": user_id})
@@ -90,7 +90,7 @@ class UserService:
     # Usage Tracking
     # ------------------------------------------------------------------
 
-    async def get_current_usage(self, db: AsyncSession, user_id: str) -> tuple[int, int, date, date]:
+    def get_current_usage(self, db: Session, user_id: str) -> tuple[int, int, date, date]:
         """
         Get the user's current billing period usage.
 
@@ -113,7 +113,7 @@ class UserService:
             period_end = today.replace(month=today.month + 1, day=1)
 
         # Get usage record for current period
-        result = await db.execute(
+        result = db.execute(
             select(func.coalesce(func.sum(UsageRecord.invoice_count), 0))
             .where(
                 UsageRecord.user_id == user_id,
@@ -124,11 +124,11 @@ class UserService:
         total_conversions = result.scalar() or 0
 
         # Get user's plan limit
-        limit = await self._get_user_limit(db, user_id)
+        limit = self._get_user_limit(db, user_id)
 
         return total_conversions, limit, period_start, period_end
 
-    async def check_quota(self, db: AsyncSession, user_id: str) -> bool:
+    def check_quota(self, db: Session, user_id: str) -> bool:
         """
         Check if a user has remaining conversions in their quota.
 
@@ -139,10 +139,10 @@ class UserService:
         Returns:
             True if the user has remaining conversions, False otherwise.
         """
-        total, limit, _, _ = await self.get_current_usage(db, user_id)
+        total, limit, _, _ = self.get_current_usage(db, user_id)
         return total < limit
 
-    async def increment_usage(self, db: AsyncSession, user_id: str) -> None:
+    def increment_usage(self, db: Session, user_id: str) -> None:
         """
         Increment the user's usage count for the current period.
 
@@ -162,7 +162,7 @@ class UserService:
             period_end = today.replace(month=today.month + 1, day=1)
 
         # Find existing record for this period
-        result = await db.execute(
+        result = db.execute(
             select(UsageRecord).where(
                 UsageRecord.user_id == user_id,
                 UsageRecord.period_start == period_start,
@@ -182,7 +182,7 @@ class UserService:
             )
             db.add(record)
 
-        await db.flush()
+        db.flush()
         logger.debug(
             "Incremented usage",
             extra={"user_id": user_id, "new_count": record.invoice_count},
@@ -192,7 +192,7 @@ class UserService:
     # Plan & Limit Helpers
     # ------------------------------------------------------------------
 
-    async def _get_user_limit(self, db: AsyncSession, user_id: str) -> int:
+    def _get_user_limit(self, db: Session, user_id: str) -> int:
         """
         Get the conversion limit for a user based on their active subscription.
 
@@ -205,7 +205,7 @@ class UserService:
         """
         # Check for an active subscription
         now = datetime.now(timezone.utc)
-        result = await db.execute(
+        result = db.execute(
             select(Subscription).where(
                 Subscription.user_id == user_id,
                 Subscription.status == "active",
@@ -220,7 +220,7 @@ class UserService:
 
         return FREE_PLAN_LIMIT
 
-    async def get_user_plan_name(self, db: AsyncSession, user_id: str) -> str:
+    def get_user_plan_name(self, db: Session, user_id: str) -> str:
         """
         Get the user's current plan name.
 
@@ -232,7 +232,7 @@ class UserService:
             The plan name (e.g., "free", "starter", "professional", "enterprise").
         """
         now = datetime.now(timezone.utc)
-        result = await db.execute(
+        result = db.execute(
             select(Subscription).where(
                 Subscription.user_id == user_id,
                 Subscription.status == "active",

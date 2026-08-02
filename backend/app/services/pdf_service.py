@@ -92,7 +92,7 @@ class PDFService:
 
         logger.debug(
             "File validation passed",
-            extra={"filename": filename, "size": file_size, "content_type": content_type},
+            extra={"file_name": filename, "size": file_size, "content_type": content_type},
         )
 
     # ------------------------------------------------------------------

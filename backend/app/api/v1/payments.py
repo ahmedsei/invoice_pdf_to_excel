@@ -8,7 +8,7 @@ Payment Endpoints
 import logging
 
 from fastapi import APIRouter, Depends, Header, Request
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import Session
 
 from app.database.session import get_db
 from app.schemas.payment import (
@@ -27,9 +27,9 @@ payment_service = PaymentService()
 
 
 @router.post("/payments/create-checkout", response_model=CreateCheckoutResponse)
-async def create_checkout(
+def create_checkout(
     request: CreateCheckoutRequest,
-    db: AsyncSession = Depends(get_db),
+    db: Session = Depends(get_db),
 ):
     """
     Create a Stripe checkout session for a subscription purchase.
@@ -44,7 +44,7 @@ async def create_checkout(
     Raises:
         AppException: If Stripe is not configured or the session creation fails.
     """
-    checkout_url, session_id = await payment_service.create_checkout_session(
+    checkout_url, session_id = payment_service.create_checkout_session(
         db=db,
         user_id=request.user_id,
         price_id=request.price_id,
@@ -68,10 +68,10 @@ async def create_checkout(
 
 
 @router.post("/payments/webhook", response_model=WebhookResponse)
-async def stripe_webhook(
+def stripe_webhook(
     request: Request,
     stripe_signature: str = Header(..., alias="stripe-signature"),
-    db: AsyncSession = Depends(get_db),
+    db: Session = Depends(get_db),
 ):
     """
     Handle incoming Stripe webhook events.
@@ -89,9 +89,10 @@ async def stripe_webhook(
     Returns:
         WebhookResponse indicating the event was received.
     """
-    payload = await request.body()
+    import asyncio
+    payload = asyncio.run(request.body())
 
-    event_type = await payment_service.handle_webhook(
+    event_type = payment_service.handle_webhook(
         db=db,
         payload=payload,
         sig_header=stripe_signature,

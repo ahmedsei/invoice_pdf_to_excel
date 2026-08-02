@@ -58,6 +58,35 @@ class Settings(BaseSettings):
     # CORS
     CORS_ORIGINS: str = "http://localhost:3000,http://localhost:5173"
 
+    # ------------------------------------------------------------------
+    # Destination Integrations (Vendor Workbook feature)
+    # ------------------------------------------------------------------
+    # These are the destinations where an approved invoice can be saved.
+    # Local Excel (.xlsx) is fully supported. The cloud destinations
+    # (Microsoft Excel Online, Google Sheets) are implemented and reuse the
+    # same canonical row schema defined in the workbook service.
+    # ------------------------------------------------------------------
+
+    # Microsoft Excel Online (OneDrive/SharePoint) via Microsoft Graph API
+    MICROSOFT_CLIENT_ID: Optional[str] = None
+    MICROSOFT_CLIENT_SECRET: Optional[str] = None
+    MICROSOFT_TENANT_ID: str = "common"  # common | organizations | consumers | tenant-id
+    MICROSOFT_REDIRECT_URI: Optional[str] = None
+    MICROSOFT_SCOPES: str = (
+        "Files.ReadWrite.All Sites.ReadWrite.All offline_access"
+    )
+
+    # Google Sheets via Google Sheets API
+    GOOGLE_CLIENT_ID: Optional[str] = None
+    GOOGLE_CLIENT_SECRET: Optional[str] = None
+    GOOGLE_REDIRECT_URI: Optional[str] = None
+    GOOGLE_SCOPES: str = (
+        "https://www.googleapis.com/auth/spreadsheets "
+        "https://www.googleapis.com/auth/drive.file"
+    )
+
+
+
     # Rate Limiting
     RATE_LIMIT_PER_MINUTE: int = 10
 

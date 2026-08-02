@@ -12,7 +12,7 @@ export default function Footer() {
               <div className="h-7 w-7 rounded-lg gradient-primary flex items-center justify-center shadow-sm shadow-primary/20">
                 <FileText className="h-3.5 w-3.5 text-primary-foreground" />
               </div>
-              <span>DocuFin</span>
+              <span>Finance DataLink</span>
             </Link>
             <p className="text-sm text-muted-foreground max-w-sm leading-relaxed">
               Financial document processing platform for bookkeepers, accountants, and finance teams.
@@ -79,7 +79,7 @@ export default function Footer() {
         {/* Bottom Bar */}
         <div className="border-t mt-10 pt-6 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-sm text-muted-foreground">
-            &copy; {new Date().getFullYear()} DocuFin. All rights reserved.
+            &copy; {new Date().getFullYear()} Finance DataLink. All rights reserved.
           </p>
           <div className="flex items-center gap-4 text-xs text-muted-foreground">
             <span>Built for bookkeepers & accountants</span>
