@@ -28,6 +28,13 @@ class ConnectionStatusResponse(BaseModel):
     provider: str = Field(..., description="Provider name (microsoft or google)")
     connected: bool = Field(..., description="Whether the account is connected")
     email: str = Field(..., description="User email")
+    account_email: str | None = Field(
+        None, description="Email of the connected account (if connected)"
+    )
+    account_name: str | None = Field(
+        None, description="Display name of the connected account (if known)"
+    )
+
 
 
 class DestinationItem(BaseModel):

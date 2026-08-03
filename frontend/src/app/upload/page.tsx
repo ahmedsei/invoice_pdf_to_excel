@@ -16,12 +16,12 @@ import NotifyMeButton from "@/components/NotifyMeButton";
 
 
 const documentTypes = [
-  { id: "invoice", label: "Invoice", icon: "📄", active: true },
-  { id: "receipt", label: "Receipt", icon: "🧾", active: false },
-  { id: "bank_statement", label: "Bank Statement", icon: "🏦", active: false },
-  { id: "purchase_order", label: "Purchase Order", icon: "📋", active: false },
-  { id: "tax_document", label: "Tax Document", icon: "📊", active: false },
-  { id: "payroll", label: "Payroll", icon: "👥", active: false },
+  { id: "invoice", label: "Invoice", active: true },
+  { id: "receipt", label: "Receipt", active: false },
+  { id: "bank_statement", label: "Bank Statement", active: false },
+  { id: "purchase_order", label: "Purchase Order", active: false },
+  { id: "tax_document", label: "Tax Document", active: false },
+  { id: "payroll", label: "Payroll", active: false },
 ];
 
 export default function UploadPage() {
@@ -135,7 +135,6 @@ export default function UploadPage() {
                     : "bg-muted/30 text-muted-foreground/40 cursor-not-allowed border border-dashed border-border/50"
                 }`}
               >
-                <span>{doc.icon}</span>
                 <span>{doc.label}</span>
                 {!doc.active && (
                   <span className="text-[9px] font-medium opacity-60 ml-0.5">Soon</span>

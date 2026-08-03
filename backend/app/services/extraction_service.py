@@ -20,7 +20,10 @@ import re
 from datetime import date, datetime
 from dataclasses import dataclass, field, asdict
 
+from app.services import date_parser
+
 logger = logging.getLogger(__name__)
+
 
 
 # ---------------------------------------------------------------------------
@@ -74,33 +77,62 @@ INVOICE_NUM_PATTERNS = [
     re.compile(r"(?:bill[ \t]*(?:#|no|number)[:\s]*)([a-z0-9][-a-z0-9/]*)", re.IGNORECASE),
 ]
 
-# Date patterns (various formats)
-DATE_PATTERNS = [
-    # 01/15/2024, 01-15-2024
-    re.compile(r"(\d{1,2})[/-](\d{1,2})[/-](\d{4})"),
-    # 2024-01-15 (ISO)
-    re.compile(r"(\d{4})-(\d{1,2})-(\d{1,2})"),
-    # January 15, 2024 or Jan 15, 2024
-    re.compile(r"(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+(\d{1,2}),?\s+(\d{4})", re.IGNORECASE),
-    # 15 January 2024 or 15 Jan 2024
-    re.compile(r"(\d{1,2})\s+(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?),?\s+(\d{4})", re.IGNORECASE),
-]
+# ---------------------------------------------------------------------------
+# Label-based context detection
+#
+# Each field has a set of label synonyms. The extraction logic searches for
+# these labels in the text and extracts the value that follows them, either
+# on the same line or on the next line. This makes extraction robust to
+# different invoice layouts and label phrasings.
+# ---------------------------------------------------------------------------
 
-# Date label patterns (to find which date is the invoice date)
+# Invoice date label synonyms (to find which date is the invoice date)
+# Includes English, French, Spanish, and German terms.
 INVOICE_DATE_LABELS = [
-    re.compile(r"(?:invoice\s*date|date\s*of\s*invoice|inv\s*date)[:\s]*", re.IGNORECASE),
+    re.compile(r"(?:invoice\s*date|date\s*of\s*invoice|inv\s*date|dated?|issue\s*date|issued?\s*on|date\s*issued|document\s*date|"
+               r"date\s*de\s*facture|fecha\s*de\s*factura|rechnungsdatum|datum)", re.IGNORECASE),
 ]
 
-# Vendor name patterns
-# Require a colon after the label to avoid matching "Vendor Name" as a label
+# Vendor name label synonyms (English, French, Spanish, German)
 VENDOR_NAME_LABELS = [
-    re.compile(r"(?:vendor|supplier|seller|from|bill\s*from)\s*:\s*(.+)", re.IGNORECASE),
+    re.compile(r"(?:vendor|supplier|seller|from|bill\s*from|sold\s*by|provided\s*by|company|business\s*name|"
+               r"fournisseur|vendeur|proveedor|lieferant|verkäufer)\s*:\s*(.+)", re.IGNORECASE),
 ]
 
-# Customer name patterns
+# Customer name label synonyms (English, French, Spanish, German)
 CUSTOMER_NAME_LABELS = [
-    re.compile(r"(?:customer|client|bill\s*to|ship\s*to|sold\s*to)[:\s]*(.+)", re.IGNORECASE),
+    re.compile(r"(?:customer|client|bill\s*to|ship\s*to|sold\s*to|billed\s*to|purchaser|buyer|consignee|"
+               r"facturé\s*à|cliente|comprador|kunde|rechnung\s*an)\s*[:\s]*(.+)", re.IGNORECASE),
 ]
+
+# Invoice number label synonyms (English, French, Spanish, German)
+# Use [ \t]* (not \s*) so the label and value must be on the same line.
+INVOICE_NUM_LABELS = [
+    re.compile(r"(?:invoice[ \t]*(?:#|no\.?|number|num|nr)?|inv[ \t]*(?:#|no\.?|number)?|bill[ \t]*(?:#|no\.?|number)?|"
+               r"facture[ \t]*(?:n°|no\.?|numéro|numero)?|rechnung[ \t]*(?:nr\.?|nummer)?|factura[ \t]*(?:n°|no\.?|numero)?)[ \t]*[:#]?[ \t]*([a-z0-9][-a-z0-9/]*)", re.IGNORECASE),
+]
+
+
+# Total amount label synonyms (English, French, Spanish, German)
+TOTAL_LABELS = [
+    re.compile(r"(?<!sub)\btotal\s*(?:due|amount|cost|price|payable)?\s*[:#]?\s*[\$€£]?\s*([\d,]+\.\d{2})", re.IGNORECASE),
+    re.compile(r"(?:grand\s*total|amount\s*(?:due|payable)|balance\s*(?:due)?)\s*[:#]?\s*[\$€£]?\s*([\d,]+\.\d{2})", re.IGNORECASE),
+    re.compile(r"(?:total\s*(?:à\s*payer|a\s*pagar)?|montant\s*(?:total|à\s*payer)?|gesamtbetrag|summe)\s*[:#]?\s*[\$€£]?\s*([\d,]+\.\d{2})", re.IGNORECASE),
+]
+
+# Subtotal label synonyms (English, French, Spanish, German)
+SUBTOTAL_LABELS = [
+    re.compile(r"(?<!\w)sub\s*total\s*[:#]?\s*[\$€£]?\s*([\d,]+\.\d{2})", re.IGNORECASE),
+    re.compile(r"(?:sous-total|sous\s*total|subtotal|zwischensumme)\s*[:#]?\s*[\$€£]?\s*([\d,]+\.\d{2})", re.IGNORECASE),
+]
+
+# Tax label synonyms (English, French, Spanish, German)
+TAX_LABELS = [
+    re.compile(r"(?<!\w)(?:tax|vat|gst|hst|sales\s*tax|value\s*added\s*tax)\s*(?:\([\d.]+%\))?\s*[:#]?\s*[\$€£]?\s*([\d,]+\.\d{2})", re.IGNORECASE),
+    re.compile(r"(?:tva|taxe|impôt|impot|iva|impuesto|steuer|mehrwertsteuer|mws[t]?)\s*(?:\([\d.]+%\))?\s*[:#]?\s*[\$€£]?\s*([\d,]+\.\d{2})", re.IGNORECASE),
+]
+
+
 
 # Total amount patterns
 # Use \b word boundaries and negative lookbehind to avoid matching
@@ -228,9 +260,10 @@ class ExtractionService:
         invoice.vendor_name = self._extract_vendor_name(lines)
         invoice.customer_name = self._extract_customer_name(lines)
         invoice.line_items = self._extract_line_items(raw_text)
-        invoice.subtotal = self._extract_amount(raw_text, SUBTOTAL_PATTERNS)
-        invoice.tax_amount = self._extract_amount(raw_text, TAX_PATTERNS)
-        invoice.total_amount = self._extract_amount(raw_text, TOTAL_PATTERNS)
+        invoice.subtotal = self._extract_amount(raw_text, SUBTOTAL_LABELS, SUBTOTAL_PATTERNS)
+        invoice.tax_amount = self._extract_amount(raw_text, TAX_LABELS, TAX_PATTERNS)
+        invoice.total_amount = self._extract_amount(raw_text, TOTAL_LABELS, TOTAL_PATTERNS)
+
 
         # Calculate confidence scores
         invoice.confidence_scores = self._calculate_confidence(invoice)
@@ -245,12 +278,25 @@ class ExtractionService:
     # ------------------------------------------------------------------
 
     def _extract_invoice_number(self, text: str) -> str | None:
-        """Extract invoice number using regex patterns."""
+        """
+        Extract invoice number.
+
+        First tries label-based patterns (e.g., "Invoice #: 12345"), then
+        falls back to generic patterns.
+        """
+        for pattern in INVOICE_NUM_LABELS:
+            match = pattern.search(text)
+            if match:
+                value = match.group(1).strip()
+                if value:
+                    return value
+
         for pattern in INVOICE_NUM_PATTERNS:
             match = pattern.search(text)
             if match:
                 return match.group(1).strip()
         return None
+
 
     def _extract_invoice_date(self, text: str, lines: list[str]) -> str | None:
         """
@@ -278,30 +324,17 @@ class ExtractionService:
         return None
 
     def _find_date_in_text(self, text: str) -> str | None:
-        """Find a date string in text using various patterns."""
-        for pattern in DATE_PATTERNS:
-            match = pattern.search(text)
-            if match:
-                groups = match.groups()
-                try:
-                    if len(groups) == 3:
-                        if pattern == DATE_PATTERNS[0]:  # MM/DD/YYYY or DD/MM/YYYY
-                            # Try to parse as MM/DD/YYYY first
-                            m, d, y = groups
-                            parsed = datetime.strptime(f"{m}/{d}/{y}", "%m/%d/%Y")
-                            return parsed.strftime("%Y-%m-%d")
-                        elif pattern == DATE_PATTERNS[1]:  # YYYY-MM-DD
-                            y, m, d = groups
-                            parsed = datetime.strptime(f"{y}-{m}-{d}", "%Y-%m-%d")
-                            return parsed.strftime("%Y-%m-%d")
-                        elif pattern in (DATE_PATTERNS[2], DATE_PATTERNS[3]):  # Named months
-                            # Parse named month formats
-                            from dateutil import parser
-                            parsed = parser.parse(match.group(0), fuzzy=True)
-                            return parsed.strftime("%Y-%m-%d")
-                except (ValueError, ImportError):
-                    continue
+        """
+        Find a date string in text using the robust date parser.
+
+        Handles DD/MM/YY, MM/DD/YY, YY/MM/DD, DD/MM/YYYY, MM/DD/YYYY,
+        YYYY-MM-DD, named months, and various separators.
+        """
+        parsed = date_parser.parse_date(text)
+        if parsed:
+            return date_parser.format_date(parsed)
         return None
+
 
     def _extract_vendor_name(self, lines: list[str]) -> str | None:
         """
@@ -426,12 +459,18 @@ class ExtractionService:
 
                 try:
                     description = match.group(1).strip()
-                    # Skip lines that look like headers or totals
-                    if any(
-                        keyword in description.lower()
-                        for keyword in ["description", "item", "product", "service", "total", "subtotal", "tax", "amount due", "grand total"]
+                    # Skip lines that are exactly header/total labels.
+                    # Use word-boundary matching so legitimate descriptions
+                    # like "Product X" or "Service fee" are NOT skipped.
+                    desc_lower = description.lower()
+                    if re.fullmatch(
+                        r"(?:description|item|product|service|total|subtotal|tax|"
+                        r"amount\s*due|grand\s*total|qty|quantity|unit\s*price|"
+                        r"price|amount)[\s:]*",
+                        desc_lower,
                     ):
                         continue
+
 
                     if pattern_name == "inline":
                         # description + quantity @ unit_price = total
@@ -689,16 +728,37 @@ class ExtractionService:
 
         return items
 
-    def _extract_amount(self, text: str, patterns: list[re.Pattern]) -> float | None:
-        """Extract a monetary amount using a list of patterns."""
-        for pattern in patterns:
+    def _extract_amount(
+        self,
+        text: str,
+        label_patterns: list[re.Pattern],
+        fallback_patterns: list[re.Pattern],
+    ) -> float | None:
+        """
+        Extract a monetary amount.
+
+        First tries label-based patterns (e.g., "Total: $100.00"), then
+        falls back to generic patterns. This prioritizes values that are
+        explicitly labeled, which is more reliable.
+        """
+        for pattern in label_patterns:
             match = pattern.search(text)
             if match:
                 try:
                     return float(match.group(1).replace(",", ""))
                 except ValueError:
                     continue
+
+        for pattern in fallback_patterns:
+            match = pattern.search(text)
+            if match:
+                try:
+                    return float(match.group(1).replace(",", ""))
+                except ValueError:
+                    continue
+
         return None
+
 
     # ------------------------------------------------------------------
     # Confidence & Validation

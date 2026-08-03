@@ -280,7 +280,7 @@ export default function Home() {
               Designed for <span className="gradient-text">Finance Professionals</span>
             </h2>
             <p className="text-muted-foreground max-w-lg mx-auto">
-              Whether you're a solo bookkeeper or a finance team — Finance DataLink scales with you.
+              Whether you're a solo bookkeeper or a finance team, Finance DataLink scales with you.
             </p>
           </div>
 

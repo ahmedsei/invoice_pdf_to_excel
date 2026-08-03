@@ -38,10 +38,12 @@ from app.services.cloud_destination_service import (
     ProviderNotConnectedError,
     append_invoice,
     build_auth_url,
+    get_connected_account,
     handle_callback,
     is_connected,
     list_destinations,
 )
+
 from app.utils.exceptions import NotFoundError
 
 logger = logging.getLogger(__name__)
@@ -119,11 +121,15 @@ async def connection_status(
 ):
     """Check whether the user has connected their account for a provider."""
     _validate_provider(provider)
+    account = get_connected_account(provider, email)
     return ConnectionStatusResponse(
         provider=provider,
-        connected=is_connected(provider, email),
+        connected=account is not None,
         email=email,
+        account_email=account.get("account_email") if account else None,
+        account_name=account.get("account_name") if account else None,
     )
+
 
 
 @router.get(

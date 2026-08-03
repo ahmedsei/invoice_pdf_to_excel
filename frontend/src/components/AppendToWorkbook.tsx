@@ -15,7 +15,10 @@ import {
   RefreshCw,
   Plug,
   Unplug,
+  UserRound,
 } from "lucide-react";
+
+import SignInModal from "@/components/SignInModal";
 import {
   appendToWorkbook,
   exportExcel,
@@ -27,7 +30,11 @@ import {
   SaveDestination,
   CloudProvider,
   CloudDestinationItem,
+  isAuthenticated,
+  getUserEmail,
 } from "@/lib/api";
+
+
 
 interface AppendToWorkbookProps {
   jobId: string;
@@ -57,6 +64,12 @@ export default function AppendToWorkbook({ jobId }: AppendToWorkbookProps) {
     microsoft: false,
     google: false,
   });
+  const [accountInfo, setAccountInfo] = useState<
+    Record<CloudProvider, { account_email?: string; account_name?: string }>
+  >({
+    microsoft: {},
+    google: {},
+  });
   const [destinations, setDestinations] = useState<CloudDestinationItem[]>([]);
   const [selectedDestination, setSelectedDestination] = useState("");
   const [loadingDestinations, setLoadingDestinations] = useState(false);
@@ -67,6 +80,13 @@ export default function AppendToWorkbook({ jobId }: AppendToWorkbookProps) {
     row: number;
     web_url?: string;
   } | null>(null);
+
+  // Sign-in gate state for the export stage
+  const [showSignIn, setShowSignIn] = useState(false);
+  const [pendingProvider, setPendingProvider] = useState<CloudProvider | null>(
+    null
+  );
+
 
   const destinationOptions: DestinationOption[] = [
     {
@@ -99,12 +119,14 @@ export default function AppendToWorkbook({ jobId }: AppendToWorkbookProps) {
     },
   ];
 
-  // Load the user's email from session storage
+  // Load the user's email and connection status on mount.
   useEffect(() => {
-    const storedEmail = sessionStorage.getItem("user_email");
-    if (storedEmail) {
-      setUserEmail(storedEmail);
-      checkConnections(storedEmail);
+    if (isAuthenticated()) {
+      const email = getUserEmail();
+      setUserEmail(email);
+      if (email) {
+        checkConnections(email);
+      }
     }
   }, []);
 
@@ -115,10 +137,21 @@ export default function AppendToWorkbook({ jobId }: AppendToWorkbookProps) {
         getCloudConnectionStatus("google", email),
       ]);
       setConnected({ microsoft: ms.connected, google: gs.connected });
+      setAccountInfo({
+        microsoft: {
+          account_email: ms.account_email,
+          account_name: ms.account_name,
+        },
+        google: {
+          account_email: gs.account_email,
+          account_name: gs.account_name,
+        },
+      });
     } catch (err) {
       // Ignore connection check errors; user can connect manually
     }
   };
+
 
   const handleWorkbookFile = (file: File) => {
     if (!file.name.toLowerCase().endsWith(".xlsx")) {
@@ -129,13 +162,49 @@ export default function AppendToWorkbook({ jobId }: AppendToWorkbookProps) {
     setWorkbookFile(file);
   };
 
+  // Select a destination. Cloud destinations require the user to be signed in.
+  const handleSelectDestination = (dest: SaveDestination) => {
+    setError("");
+    setWorkbookFile(null);
+    setSelectedDestination("");
+    setDestination(dest);
+
+    // If the user picks a cloud destination but isn't signed in, prompt them
+    // to sign in first. After signing in, they'll be returned to the connect
+    // step for that provider.
+    if (dest === "microsoft" || dest === "google") {
+      if (!isAuthenticated()) {
+        setPendingProvider(dest);
+        setShowSignIn(true);
+      }
+    }
+  };
+
+  // Called after the user signs in from the export-stage prompt.
+  const handleSignInSuccess = () => {
+    setShowSignIn(false);
+    const email = getUserEmail();
+    setUserEmail(email);
+    if (email) {
+      checkConnections(email);
+    }
+    // If the user was mid-way through connecting a cloud account, resume.
+    if (pendingProvider) {
+      const provider = pendingProvider;
+      setPendingProvider(null);
+      handleConnect(provider);
+    }
+  };
+
   const handleConnect = async (provider: CloudProvider) => {
     setError("");
     setConnecting(provider);
     try {
-      const email = userEmail || sessionStorage.getItem("user_email") || "";
+      const email = userEmail || getUserEmail();
       if (!email) {
-        setError("Please enter your email on the dashboard first.");
+        // Not signed in — prompt to sign in first.
+        setPendingProvider(provider);
+        setShowSignIn(true);
         return;
       }
       const { auth_url } = await getCloudAuthUrl(provider, email);
@@ -158,7 +227,7 @@ export default function AppendToWorkbook({ jobId }: AppendToWorkbookProps) {
     setDestinations([]);
     setSelectedDestination("");
     try {
-      const email = userEmail || sessionStorage.getItem("user_email") || "";
+      const email = userEmail || getUserEmail();
       const result = await listCloudDestinations(provider, email);
       setDestinations(result.destinations);
     } catch (err: any) {
@@ -171,6 +240,7 @@ export default function AppendToWorkbook({ jobId }: AppendToWorkbookProps) {
       setLoadingDestinations(false);
     }
   };
+
 
   const handleAppend = async () => {
     setError("");
@@ -199,13 +269,14 @@ export default function AppendToWorkbook({ jobId }: AppendToWorkbookProps) {
           setIsProcessing(false);
           return;
         }
-        const email = userEmail || sessionStorage.getItem("user_email") || "";
+        const email = userEmail || getUserEmail();
         const result = await appendToCloudDestination(
           destination,
           email,
           jobId,
           selectedDestination
         );
+
         setAppendResult({
           destination: result.destination,
           sheet: result.sheet,
@@ -308,13 +379,9 @@ export default function AppendToWorkbook({ jobId }: AppendToWorkbookProps) {
           {destinationOptions.map((dest) => (
             <button
               key={dest.id}
-              onClick={() => {
-                setDestination(dest.id);
-                setError("");
-                setWorkbookFile(null);
-                setSelectedDestination("");
-              }}
+              onClick={() => handleSelectDestination(dest.id)}
               disabled={!dest.available}
+
               className={`w-full flex items-start gap-3 p-3.5 rounded-xl border text-left transition-all duration-200 ${
                 destination === dest.id && dest.available
                   ? "border-primary bg-primary/5 ring-1 ring-primary/30"
@@ -458,27 +525,54 @@ export default function AppendToWorkbook({ jobId }: AppendToWorkbookProps) {
           </div>
 
           {!isConnected ? (
-            <Button
-              onClick={() => handleConnect(provider)}
-              disabled={connecting === provider}
-              variant="outline"
-              className="w-full border-2"
-            >
-              {connecting === provider ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Opening authorization...
-                </>
-              ) : (
-                <>
-                  <Plug className="mr-2 h-4 w-4" />
-                  Connect {provider === "microsoft" ? "Microsoft" : "Google"}{" "}
-                  account
-                </>
-              )}
-            </Button>
+            <div className="space-y-3">
+              <Button
+                onClick={() => handleConnect(provider)}
+                disabled={connecting === provider}
+                variant="outline"
+                className="w-full border-2"
+              >
+                {connecting === provider ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Opening authorization...
+                  </>
+                ) : (
+                  <>
+                    <Plug className="mr-2 h-4 w-4" />
+                    Connect {provider === "microsoft" ? "Microsoft" : "Google"}{" "}
+                    account
+                  </>
+                )}
+              </Button>
+              <p className="text-xs text-muted-foreground text-center">
+                You'll be redirected to authorize access to your{" "}
+                {provider === "microsoft" ? "Microsoft" : "Google"} account.
+              </p>
+            </div>
           ) : (
             <div className="space-y-3">
+              {/* Connected account summary */}
+              <div className="rounded-lg border bg-background p-3 flex items-center gap-3">
+                <div className="h-9 w-9 rounded-full bg-muted flex items-center justify-center shrink-0">
+                  <UserRound className="h-4 w-4 text-muted-foreground" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-xs text-muted-foreground">
+                    Connected as
+                  </p>
+                  <p className="font-medium text-sm truncate">
+                    {accountInfo[provider]?.account_email || userEmail}
+                  </p>
+                  {accountInfo[provider]?.account_name && (
+                    <p className="text-xs text-muted-foreground truncate">
+                      {accountInfo[provider].account_name}
+                    </p>
+                  )}
+                </div>
+                <CheckCircle2 className="h-4 w-4 text-green-500 shrink-0" />
+              </div>
+
               <Button
                 onClick={() => handleLoadDestinations(provider)}
                 disabled={loadingDestinations}
@@ -499,6 +593,18 @@ export default function AppendToWorkbook({ jobId }: AppendToWorkbookProps) {
                   </>
                 )}
               </Button>
+
+              {/* Option to connect a different account */}
+              <button
+                onClick={() => handleConnect(provider)}
+                disabled={connecting === provider}
+                className="w-full text-xs text-muted-foreground hover:text-foreground underline underline-offset-2 transition-colors"
+              >
+                {connecting === provider
+                  ? "Opening authorization..."
+                  : "Connect a different account"}
+              </button>
+
 
               {destinations.length > 0 && (
                 <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
@@ -601,6 +707,19 @@ export default function AppendToWorkbook({ jobId }: AppendToWorkbookProps) {
       <p className="text-xs text-center text-muted-foreground">
         Your data is processed in memory and never permanently stored.
       </p>
+
+      {/* Sign-in modal — shown when a user tries to save to a cloud
+          destination without being signed in. */}
+      <SignInModal
+        open={showSignIn}
+        onClose={() => {
+          setShowSignIn(false);
+          setPendingProvider(null);
+        }}
+        onSuccess={handleSignInSuccess}
+      />
     </div>
   );
 }
+
+

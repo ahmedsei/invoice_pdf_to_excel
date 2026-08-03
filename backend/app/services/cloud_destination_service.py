@@ -88,6 +88,25 @@ def is_connected(provider: str, user_email: str) -> bool:
     return get_token(provider, user_email) is not None
 
 
+def get_connected_account(provider: str, user_email: str) -> dict[str, Any] | None:
+    """
+    Return info about the connected account for a provider, if any.
+
+    Returns a dict with the provider, the user's email, and the connected
+    account's email/name (if known). Returns None if not connected.
+    """
+    token = get_token(provider, user_email)
+    if not token:
+        return None
+    return {
+        "provider": provider,
+        "user_email": user_email,
+        "account_email": token.get("account_email") or user_email,
+        "account_name": token.get("account_name"),
+    }
+
+
+
 def _access_token(provider: str, user_email: str) -> str:
     """Return a valid access token, refreshing if necessary."""
     token = get_token(provider, user_email)
@@ -194,12 +213,54 @@ async def handle_callback(
     else:
         raise CloudDestinationError(f"Unsupported provider: {provider}")
 
+    # Capture the connected account's email/name from the ID token so the
+    # frontend can display "Continue with <account>" at the export stage.
+    account_email, account_name = _extract_account_info(provider, token)
+    if account_email:
+        token["account_email"] = account_email
+    if account_name:
+        token["account_name"] = account_name
+
     store_token(provider, user_email, token)
     logger.info(
         "Cloud destination connected",
         extra={"provider": provider, "user_email": user_email},
     )
     return user_email, token
+
+
+def _extract_account_info(
+    provider: str, token: dict[str, Any]
+) -> tuple[str | None, str | None]:
+    """
+    Extract the connected account's email and display name from an ID token.
+
+    The OAuth token response includes an `id_token` (a JWT) that contains the
+    user's email and name. We decode its payload (without verifying the
+    signature, since it came directly from the provider over TLS) to surface
+    the account identity in the UI.
+    """
+    import base64
+    import json
+
+    id_token = token.get("id_token")
+    if not id_token:
+        return None, None
+    try:
+        # JWT payload is the second dot-separated segment, base64url-encoded.
+        payload_b64 = id_token.split(".")[1]
+        # Add padding back for base64url decoding.
+        padding = "=" * (-len(payload_b64) % 4)
+        payload = json.loads(
+            base64.urlsafe_b64decode(payload_b64 + padding).decode("utf-8")
+        )
+        email = payload.get("email") or payload.get("upn")
+        name = payload.get("name")
+        return email, name
+    except Exception:  # pragma: no cover - defensive
+        logger.warning("Could not decode ID token for %s account info", provider)
+        return None, None
+
 
 
 async def _exchange_microsoft_token(code: str) -> dict[str, Any]:
